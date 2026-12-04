@@ -81,7 +81,7 @@ impl CollectionPanel {
 
         self.clear_transient_state();
         if let Some(path) = linked {
-            analytics::capture("collection_folder_opened", serde_json::json!({}), cx);
+            analytics::capture(analytics::Event::CollectionFolderOpened, cx);
             self.reveal(&path, None, window, cx);
             window.focus(&self.focus, cx);
         }

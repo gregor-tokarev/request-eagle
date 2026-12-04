@@ -80,8 +80,9 @@ fn open_workspace(data_dir: &std::path::Path, session: workspace::Session, cx: &
 
     analytics::init(data_dir, env!("CARGO_PKG_VERSION"), cx);
     analytics::capture(
-        "app_opened",
-        serde_json::json!({ "update_track": cx.global::<preferences::Preferences>().update_track }),
+        analytics::Event::AppOpened {
+            update_track: cx.global::<preferences::Preferences>().update_track,
+        },
         cx,
     );
 

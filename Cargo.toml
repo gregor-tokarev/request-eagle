@@ -53,7 +53,8 @@ thiserror = "2"
 
 [patch.crates-io]
 # GPUI Kit 0.11.0 with editor fixes, and GPUI's Linux and macOS platforms with
-# idle frame loops and instant macOS window open; see docs/gpui-kit-fork.md.
+# idle frame loops and instant macOS window open.
+# Diff vs upstream v0.11.0: https://github.com/gregor-tokarev/gpui-kit/compare/e97fe438129c5e4ccab504f2e6fafd9a4e396bba...b15e0e0b91a328e68830c90c6ec1b6261637e3d1
 gpui-base = { git = "https://github.com/gregor-tokarev/gpui-kit", rev = "b15e0e0b91a328e68830c90c6ec1b6261637e3d1" }
 gpui-component = { git = "https://github.com/gregor-tokarev/gpui-kit", rev = "b15e0e0b91a328e68830c90c6ec1b6261637e3d1" }
 gpui-kit-assets = { git = "https://github.com/gregor-tokarev/gpui-kit", rev = "b15e0e0b91a328e68830c90c6ec1b6261637e3d1" }

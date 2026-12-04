@@ -548,8 +548,9 @@ impl CollectionRunner {
         }
 
         analytics::capture(
-            "collection_run_started",
-            serde_json::json!({ "requests": selected.len() }),
+            analytics::Event::CollectionRunStarted {
+                requests: selected.len(),
+            },
             cx,
         );
 

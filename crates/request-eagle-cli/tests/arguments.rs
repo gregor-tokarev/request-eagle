@@ -41,6 +41,40 @@ fn help_and_version_use_stdout_and_exit_successfully() {
 }
 
 #[test]
+fn help_and_schema_are_self_describing() {
+    let help = Command::new(env!("CARGO_BIN_EXE_request-eagle-cli"))
+        .arg("--help")
+        .output()
+        .unwrap();
+    assert!(help.status.success());
+    let help = String::from_utf8(help.stdout).unwrap();
+    for needle in [
+        "call -",
+        "secrets",
+        "trust_scripts",
+        "collections.get",
+        "flows.blocks",
+        "fql.evaluate",
+        "HTTP/gRPC error statuses",
+    ] {
+        assert!(
+            help.contains(needle),
+            "missing {needle:?} in --help:\n{help}"
+        );
+    }
+
+    let schema = Command::new(env!("CARGO_BIN_EXE_request-eagle-cli"))
+        .arg("schema")
+        .output()
+        .unwrap();
+    assert!(schema.status.success());
+    let schema = String::from_utf8(schema.stdout).unwrap();
+    assert!(schema.contains("collections.get"));
+    assert!(schema.contains("requests.get"));
+    assert!(schema.contains("flows.blocks"));
+}
+
+#[test]
 fn invalid_arguments_return_json_without_touching_storage() {
     let directory = tempdir().unwrap();
     let data = directory.path().join("untouched");

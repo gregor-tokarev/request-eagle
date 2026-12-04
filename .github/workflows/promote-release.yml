@@ -87,8 +87,8 @@ jobs:
           echo "Promoted $TAG"
 
   # Arch Linux installs request-eagle-bin from the AUR. The package follows
-  # each promoted release once the AUR_SSH_PRIVATE_KEY secret is set; see
-  # docs/releases.md.
+  # each promoted release once the AUR_SSH_PRIVATE_KEY secret is set (matching
+  # an SSH public key added under aur.archlinux.org My Account).
   aur:
     needs: promote
     if: needs.promote.outputs.promoted != ''

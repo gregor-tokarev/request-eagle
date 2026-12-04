@@ -74,6 +74,8 @@ pub enum Command {
     #[serde(rename = "requests.run")]
     RequestsRun {
         path: PathBuf,
+        /// Opt into running saved request and collection scripts. Inspect them
+        /// (including collection scripts from `collections.get`) before setting true.
         #[serde(default)]
         trust_scripts: bool,
         #[serde(default)]
@@ -128,6 +130,8 @@ pub enum Command {
     FlowsRun {
         path: PathBuf,
         input: Option<Value>,
+        /// Opt into running saved request and collection scripts used by the
+        /// flow. Inspect them (including `collections.get`) before setting true.
         #[serde(default)]
         trust_scripts: bool,
         #[serde(default)]

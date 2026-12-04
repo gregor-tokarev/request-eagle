@@ -269,13 +269,15 @@ impl Page {
         ) -> Subscription {
             cx.subscribe(page, move |_, _, sent: &RequestSent, cx| {
                 let protocol = match sent.record.request {
-                    request::Request::Http(_) => "http",
-                    request::Request::Grpc(_) => "grpc",
-                    request::Request::WebSocket(_) => "websocket",
+                    request::Request::Http(_) => analytics::RequestProtocol::Http,
+                    request::Request::Grpc(_) => analytics::RequestProtocol::Grpc,
+                    request::Request::WebSocket(_) => analytics::RequestProtocol::WebSocket,
                 };
                 analytics::capture(
-                    "request_sent",
-                    serde_json::json!({ "protocol": protocol, "saved": sent.saved }),
+                    analytics::Event::RequestSent {
+                        protocol,
+                        saved: sent.saved,
+                    },
                     cx,
                 );
 
