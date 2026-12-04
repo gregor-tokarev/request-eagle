@@ -1,3 +1,4 @@
 # Unmodified upstream builds of the libraries scripts can require.
-crates/request/src/scripts/libraries/*.js linguist-vendored -whitespace
-crates/request/src/scripts/libraries/*.txt -whitespace
+crates/request/src/scripts/libraries/*.js linguist-vendored -text -whitespace
+crates/request/src/scripts/libraries/*.txt -text -whitespace
+crates/script_intelligence/src/assets/*.txt -text -whitespace

@@ -51,7 +51,8 @@ mod tests {
     #[test]
     fn vendored_libraries_match_pinned_sha256() {
         for &(name, source, expected) in LIBRARIES {
-            let actual: String = digest(&SHA256, source.as_bytes())
+            let normalized = source.replace("\r\n", "\n");
+            let actual: String = digest(&SHA256, normalized.as_bytes())
                 .as_ref()
                 .iter()
                 .map(|byte| format!("{byte:02x}"))
