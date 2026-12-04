@@ -34,3 +34,83 @@ impl AssetSource for Assets {
         Ok(paths)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::{
+        collections::BTreeSet,
+        fs,
+        path::{Path, PathBuf},
+    };
+
+    use gpui_kit::AssetSource;
+
+    use super::Assets;
+
+    fn collect_rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                collect_rs_files(&path, out);
+            } else if path.extension().and_then(|e| e.to_str()) == Some("rs") {
+                out.push(path);
+            }
+        }
+    }
+
+    #[test]
+    fn referenced_icon_paths_resolve_from_assets() {
+        let crates = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("crate lives under crates/");
+        let mut files = Vec::new();
+        collect_rs_files(crates, &mut files);
+
+        let mut icon_paths = BTreeSet::new();
+        for path in files {
+            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            if name == "tests.rs" || name.ends_with("_tests.rs") {
+                continue;
+            }
+            let rel = path.strip_prefix(crates).unwrap();
+            let mut comps = rel.components();
+            let _crate_dir = comps.next();
+            if comps.next().and_then(|c| c.as_os_str().to_str()) != Some("src") {
+                continue;
+            }
+            let source = fs::read_to_string(&path).unwrap();
+            let mut rest = source.as_str();
+            while let Some(start) = rest.find("\"icons/") {
+                let after = &rest[start + 1..];
+                if let Some(end) = after.find('"') {
+                    let candidate = &after[..end];
+                    if candidate.ends_with(".svg") && !candidate.contains('{') {
+                        icon_paths.insert(candidate.to_owned());
+                    }
+                    rest = &after[end + 1..];
+                } else {
+                    break;
+                }
+            }
+        }
+
+        assert!(
+            !icon_paths.is_empty(),
+            "expected workspace crates to reference bundled icons"
+        );
+        let mut missing = Vec::new();
+        for icon in icon_paths {
+            match Assets.load(&icon) {
+                Ok(Some(bytes)) if !bytes.is_empty() => {}
+                _ => missing.push(icon),
+            }
+        }
+        assert!(
+            missing.is_empty(),
+            "referenced icon assets missing from Assets: {missing:?}"
+        );
+    }
+}

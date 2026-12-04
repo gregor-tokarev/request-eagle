@@ -75,6 +75,40 @@ fn help_and_schema_are_self_describing() {
 }
 
 #[test]
+fn every_cli_command_schema_is_documented_and_closed() {
+    let output = Command::new(env!("CARGO_BIN_EXE_request-eagle-cli"))
+        .arg("schema")
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let payload: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let commands = payload["result"]["commands"]["oneOf"]
+        .as_array()
+        .expect("schema result.commands.oneOf should be an array");
+    assert!(
+        !commands.is_empty(),
+        "schema should list at least one command"
+    );
+
+    for entry in commands {
+        let name = entry["properties"]["command"]["const"]
+            .as_str()
+            .unwrap_or_else(|| panic!("command variant missing properties.command.const: {entry}"));
+        assert!(!name.is_empty(), "command name must be non-empty: {entry}");
+        let description = entry["description"].as_str().unwrap_or("");
+        assert!(
+            !description.trim().is_empty(),
+            "CLI command `{name}` must have a non-empty doc description in schema"
+        );
+        assert_eq!(
+            entry["additionalProperties"],
+            Value::Bool(false),
+            "CLI command `{name}` must reject unknown fields (`#[serde(deny_unknown_fields)]`)"
+        );
+    }
+}
+
+#[test]
 fn invalid_arguments_return_json_without_touching_storage() {
     let directory = tempdir().unwrap();
     let data = directory.path().join("untouched");

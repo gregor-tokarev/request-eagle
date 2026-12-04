@@ -614,6 +614,68 @@ fn vendored_typescript_assets_match_pinned_sha256() {
     }
 }
 
+#[test]
+fn test_module_conventions() {
+    let crates = repo_root().join("crates");
+    let mut files = Vec::new();
+    collect_rs_files(&crates, &mut files);
+
+    let mut violations = Vec::new();
+    for path in files {
+        let rel = path.strip_prefix(&crates).unwrap();
+        let mut comps = rel.components();
+        let _crate_name = comps.next();
+        if comps.next().and_then(|c| c.as_os_str().to_str()) != Some("src") {
+            continue;
+        }
+
+        let source = fs::read_to_string(&path).unwrap();
+        let line_count = source.lines().count();
+        let mut saw_cfg_test = false;
+
+        for (line_no, code) in strip_comments(&source) {
+            let trimmed = code.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+
+            if trimmed.starts_with("#[path") && trimmed.contains('=') {
+                violations.push(format!(
+                    "{}:{line_no}: avoid `#[path = ...]` — declare sibling `*_tests.rs` modules in the parent module or `lib.rs`",
+                    path.display()
+                ));
+            }
+
+            if trimmed == "#[cfg(test)]" {
+                saw_cfg_test = true;
+                continue;
+            }
+
+            if saw_cfg_test {
+                if let Some(rest) = strip_visibility_prefix(trimmed)
+                    && rest.starts_with("mod ")
+                    && rest.contains('{')
+                    && line_count > 500
+                {
+                    violations.push(format!(
+                        "{}:{line_no}: inline `#[cfg(test)] mod` in {line_count}-line file — put tests in a sibling `*_tests.rs` declared in the parent module",
+                        path.display()
+                    ));
+                }
+                if !trimmed.starts_with("#[") {
+                    saw_cfg_test = false;
+                }
+            }
+        }
+    }
+
+    assert!(
+        violations.is_empty(),
+        "Test module convention violations:\n{}",
+        violations.join("\n")
+    );
+}
+
 /// Minimal FIPS 180-4 SHA-256 so this test suite stays std-only.
 fn sha256_hex(data: &[u8]) -> String {
     const K: [u32; 64] = [
