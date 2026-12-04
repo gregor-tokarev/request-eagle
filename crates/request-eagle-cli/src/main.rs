@@ -44,13 +44,19 @@ impl Storage {
     ),
     about = "Manage Request Eagle's saved collections, requests, flows and settings",
     arg_required_else_help = true,
-    after_help = "Use schema to discover commands and exact inputs. Run requests with requests.run;\n\
-        it waits for completion and returns the HTTP response, body and script results.\n\
-        Run flows with flows.run, after flows.blocks describes their blocks.\n\
-        Output is JSON except help/version. Exit 0: success; 1: operation failed;\n\
-        2: invalid input. HTTP error statuses remain successful executions.\n\
+    after_help = "Use schema to discover commands and exact inputs. Use `call -` to pass JSON\n\
+        via stdin, especially when it contains secrets.\n\
+        Read a request or flow before updating it: updates replace the complete item.\n\
+        Inspect saved request scripts and collection scripts (collections.get) before\n\
+        setting trust_scripts: true.\n\
+        Run requests with requests.run; it waits for completion and returns the response,\n\
+        body and script results. Run flows with flows.run after flows.blocks describes\n\
+        their blocks (try FQL with fql.evaluate) and check flow status and block errors.\n\
+        Output is JSON except help/version. Exit 0: execution completed; 1: operation\n\
+        failed; 2: invalid input. HTTP/gRPC error statuses and failed script tests still\n\
+        exit 0, so inspect status and test results.\n\
         The desktop app does not need to be running. Quit it before editing its files\n\
-        or settings; reopen it to reload."
+        or settings; reopen it to reload (the app's agent panel reloads automatically)."
 )]
 struct Cli {
     /// Data directory [default: ~/.request-eagle]

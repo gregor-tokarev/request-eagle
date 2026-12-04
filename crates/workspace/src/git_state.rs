@@ -34,14 +34,14 @@ pub(crate) enum GitAction {
 }
 
 impl GitAction {
-    fn name(self) -> &'static str {
+    fn analytics_action(self) -> analytics::GitAction {
         match self {
-            Self::Init => "init",
-            Self::Commit => "commit",
-            Self::Pull => "pull",
-            Self::Push => "push",
-            Self::Sync => "sync",
-            Self::Publish => "publish",
+            Self::Init => analytics::GitAction::Init,
+            Self::Commit => analytics::GitAction::Commit,
+            Self::Pull => analytics::GitAction::Pull,
+            Self::Push => analytics::GitAction::Push,
+            Self::Sync => analytics::GitAction::Sync,
+            Self::Publish => analytics::GitAction::Publish,
         }
     }
 
@@ -643,8 +643,10 @@ impl GitState {
 
     fn finish(&mut self, action: GitAction, errors: Vec<String>, cx: &mut Context<Self>) {
         analytics::capture(
-            "git_action_finished",
-            serde_json::json!({ "action": action.name(), "succeeded": errors.is_empty() }),
+            analytics::Event::GitActionFinished {
+                action: action.analytics_action(),
+                succeeded: errors.is_empty(),
+            },
             cx,
         );
 

@@ -203,7 +203,7 @@ impl ImportDialog {
 
         match import::parse_curl(&source) {
             Ok(request) => {
-                analytics::capture("curl_imported", serde_json::json!({}), cx);
+                analytics::capture(analytics::Event::CurlImported, cx);
 
                 window.close_dialog(cx);
                 let _ = self.panel.update(cx, |_, cx| {
@@ -315,13 +315,12 @@ impl ImportDialog {
         } = outcome;
 
         analytics::capture(
-            "import_finished",
-            serde_json::json!({
-                "collections": collections.len(),
-                "environments": environments.len(),
-                "skipped_requests": skipped.len(),
-                "failed": failed.len(),
-            }),
+            analytics::Event::ImportFinished {
+                collections: collections.len(),
+                environments: environments.len(),
+                skipped_requests: skipped.len(),
+                failed: failed.len(),
+            },
             cx,
         );
 

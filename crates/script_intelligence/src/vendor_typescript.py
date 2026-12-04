@@ -77,29 +77,4 @@ files = {
 
 for name, content in files.items():
     (assets / name).write_bytes(content)
-
-hashes = "\n".join(f"- `{name}`: `{hashlib.sha256(content).hexdigest()}`" for name, content in files.items())
-(assets / "README.md").write_text(f"""# Embedded TypeScript {VERSION}
-
-Source: [{URL}]({URL}), the Microsoft TypeScript npm distribution.
-Upstream: https://github.com/microsoft/TypeScript/tree/v{VERSION}
-License: Apache-2.0; see LICENSE.txt and ThirdPartyNoticeText.txt.
-
-The compiler is unmodified. The library bundle contains lib.es5.d.ts and
-{len(libraries) - 1} ES2015–ES2023 libraries, with their original license headers.
-Libraries they reference that are not bundled are skipped by the compiler.
-DOM, Node, Intl and decorator declarations are deliberately absent because
-scripts expose none of them. See `LIBRARIES` in the vendoring script for the
-other omissions.
-
-Archive SHA-256: `{ARCHIVE_SHA256}`
-Uncompressed typescript.js SHA-256: `{hashlib.sha256(compiler).hexdigest()}`
-
-Bundled file SHA-256 checksums:
-{hashes}
-
-Regenerate with `python3 ../vendor_typescript.py` from this directory. Python and
-network access are only needed for this development operation. The application
-is built from these assets and requires no Node, installed TypeScript, external
-language server, filesystem access, or network access.
-""")
+    print(f"{name}: {hashlib.sha256(content).hexdigest()}")

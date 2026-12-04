@@ -3,6 +3,8 @@
 
 mod credentials;
 mod file;
+#[cfg(test)]
+mod file_tests;
 #[cfg(target_os = "linux")]
 mod linux_credentials;
 #[cfg(target_os = "macos")]

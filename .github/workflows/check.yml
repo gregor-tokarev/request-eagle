@@ -149,6 +149,9 @@ jobs:
       - name: Lint every crate
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
+      - name: Check repository structure and design invariants
+        run: cargo test --locked -p request-eagle --test repo_lints
+
       - name: Save Cargo cache
         if: steps.cargo-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6

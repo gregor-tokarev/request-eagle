@@ -385,8 +385,9 @@ impl AgentPanel {
             _events: events,
         });
         analytics::capture(
-            "agent_thread_started",
-            serde_json::json!({ "agent": self.agent.id }),
+            analytics::Event::AgentThreadStarted {
+                agent: self.agent.id,
+            },
             cx,
         );
         cx.notify();
@@ -725,7 +726,7 @@ impl AgentPanel {
         self.composer
             .update(cx, |composer, cx| composer.set_value("", window, cx));
 
-        let sources: Vec<&str> = references
+        let sources: Vec<&'static str> = references
             .iter()
             .filter_map(|(_, reference)| match reference {
                 Reference::Cite(cite) => Some(cite.source.label()),
@@ -733,13 +734,12 @@ impl AgentPanel {
             })
             .collect();
         analytics::capture(
-            "agent_message_sent",
-            serde_json::json!({
-                "agent": self.agent.id,
-                "cites": sources.len(),
-                "sources": sources,
-                "mentions": references.len() - sources.len(),
-            }),
+            analytics::Event::AgentMessageSent {
+                agent: self.agent.id,
+                cites: sources.len(),
+                mentions: references.len() - sources.len(),
+                sources,
+            },
             cx,
         );
 

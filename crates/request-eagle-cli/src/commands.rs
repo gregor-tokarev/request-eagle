@@ -16,8 +16,10 @@ pub const MAX_INPUT_BYTES: u64 = 8 * 1024 * 1024;
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(tag = "command", deny_unknown_fields)]
 pub enum Command {
+    /// List all collections in the collections directory and linked folders.
     #[serde(rename = "collections.list")]
     CollectionsList {},
+    /// Inspect a collection's entries, environments, and collection scripts.
     #[serde(rename = "collections.get")]
     CollectionsGet { path: PathBuf },
     /// Create with the default name; entries.rename can change it.
@@ -31,16 +33,20 @@ pub enum Command {
     /// Stop showing a linked collection. Its folder stays as it is.
     #[serde(rename = "collections.unlink")]
     CollectionsUnlink { path: PathBuf },
+    /// Create a new folder inside a collection or parent folder.
     #[serde(rename = "folders.create")]
     FoldersCreate { parent: PathBuf },
+    /// List saved requests, optionally filtered by collection path or search query.
     #[serde(rename = "requests.list")]
     RequestsList {
         collection: Option<PathBuf>,
         #[serde(default)]
         query: String,
     },
+    /// Read a saved request's ID, metadata, and full protocol fields.
     #[serde(rename = "requests.get")]
     RequestsGet { path: PathBuf },
+    /// Create a new saved HTTP, gRPC, or WebSocket request in a collection or folder.
     #[serde(rename = "requests.create")]
     RequestsCreate {
         parent: PathBuf,
@@ -54,8 +60,10 @@ pub enum Command {
         expected_id: String,
         request: SavedRequest,
     },
+    /// Rename a saved request, folder, or collection.
     #[serde(rename = "entries.rename")]
     EntriesRename { path: PathBuf, name: String },
+    /// Move or reorder a saved request or folder within collections.
     #[serde(rename = "entries.move")]
     EntriesMove {
         path: PathBuf,
@@ -74,6 +82,8 @@ pub enum Command {
     #[serde(rename = "requests.run")]
     RequestsRun {
         path: PathBuf,
+        /// Opt into running saved request and collection scripts. Inspect them
+        /// (including collection scripts from `collections.get`) before setting true.
         #[serde(default)]
         trust_scripts: bool,
         #[serde(default)]
@@ -128,6 +138,8 @@ pub enum Command {
     FlowsRun {
         path: PathBuf,
         input: Option<Value>,
+        /// Opt into running saved request and collection scripts used by the
+        /// flow. Inspect them (including `collections.get`) before setting true.
         #[serde(default)]
         trust_scripts: bool,
         #[serde(default)]
@@ -144,8 +156,10 @@ pub enum Command {
         #[serde(default)]
         bindings: HashMap<String, Value>,
     },
+    /// Read current non-secret application settings.
     #[serde(rename = "settings.get")]
     SettingsGet {},
+    /// Patch default HTTP/TLS/timeout request settings.
     #[serde(rename = "settings.request")]
     SettingsRequest(RequestSettings),
     /// The cookies in the app's cookie jar, optionally of one domain. Each has
@@ -164,8 +178,10 @@ pub enum Command {
     /// OS credential store. The result lists the certificate with its ID.
     #[serde(rename = "settings.client_certificates.add")]
     SettingsClientCertificatesAdd(ClientCertificateInput),
+    /// Remove a configured client certificate by ID.
     #[serde(rename = "settings.client_certificates.remove")]
     SettingsClientCertificatesRemove { id: String },
+    /// Patch theme, mode, and font appearance settings.
     #[serde(rename = "settings.appearance")]
     SettingsAppearance(AppearanceSettings),
     /// Patch proxy settings. Supply username and password together to replace

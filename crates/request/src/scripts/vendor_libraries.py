@@ -16,7 +16,6 @@ PACKAGES = [
 
 libraries = Path(__file__).parent / "libraries"
 libraries.mkdir(exist_ok=True)
-rows = []
 
 for name, version, archive_sha256, build in PACKAGES:
     url = f"https://registry.npmjs.org/{name}/-/{name}-{version}.tgz"
@@ -28,21 +27,4 @@ for name, version, archive_sha256, build in PACKAGES:
     license = archive.extractfile("package/LICENSE").read()
     (libraries / f"{name}.js").write_bytes(source)
     (libraries / f"{name}.LICENSE.txt").write_bytes(license)
-    rows.append(
-        f"| `{name}` | {version} | [{url}]({url}) `{build}` | `{hashlib.sha256(source).hexdigest()}` |"
-    )
-
-table = "\n".join(rows)
-(libraries / "SOURCES.md").write_text(f"""# Libraries scripts can require
-
-| Library | Version | Source | File SHA-256 |
-| --- | --- | --- | --- |
-{table}
-
-Each file is the package's unmodified browser build, under the MIT license
-in the `<name>.LICENSE.txt` beside it. Scripts load a library the first time
-they require it.
-
-Regenerate with `python3 ../vendor_libraries.py` from this directory. Python
-and network access are only needed for this development operation.
-""")
+    print(f"{name} {version}: {hashlib.sha256(source).hexdigest()}")
