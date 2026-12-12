@@ -54,7 +54,7 @@ impl ProxySettings {
         );
         let host = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Hostname or full proxy URL")
+                .placeholder("Hostname or IP address")
                 .default_value(draft.host.clone())
         });
         let port = cx.new(|cx| {
@@ -155,6 +155,13 @@ impl ProxySettings {
         // may contain credentials and must not be saved as an inactive host.
         if proxy.mode == ProxyMode::Custom {
             proxy.host = self.host.read(cx).value().trim().to_owned();
+            // An empty host is an unfinished setup. Leave the last working
+            // connection in place and show the prompt beside the host field.
+            if proxy.host.is_empty() {
+                self.error = None;
+                cx.notify();
+                return;
+            }
             proxy.username = self.username.read(cx).value().to_string();
             proxy.password = self.password.read(cx).value().to_string();
             proxy.bypass = self.bypass.read(cx).value().trim().to_owned();
@@ -303,7 +310,11 @@ impl ProxySettings {
                 bordered_block(cx)
                     .gap_3()
                     .child(div().font_weight(FontWeight::MEDIUM).child("Proxy server"))
-                    .child(server),
+                    .child(server)
+                    .when(self.host.read(cx).value().trim().is_empty(), |field| {
+                        field.child(div().text_color(cx.theme().muted_foreground)
+                            .child("Enter a host to save this proxy, or paste a full URL to fill in the fields."))
+                    }),
             )
             .child(switch_row(
                 "proxy-authentication",
@@ -398,12 +409,13 @@ impl Render for ProxySettings {
             .when(self.draft.mode == ProxyMode::Custom, |this| {
                 this.child(self.custom_fields(cx))
             })
-            .children(error_text(self.error.as_deref(), cx))
-            .when(self.error.is_some(), |this| {
+            .when_some(self.error.as_deref(), |this, error| {
                 this.child(
-                    Button::new("retry-proxy-save")
+                    h_flex().gap_3().flex_wrap()
+                        .children(error_text(Some(error), cx))
+                        .child(Button::new("retry-proxy-save")
                         .label("Retry")
-                        .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
+                        .on_click(cx.listener(|this, _, _, cx| this.save(cx)))),
                 )
             })
     }

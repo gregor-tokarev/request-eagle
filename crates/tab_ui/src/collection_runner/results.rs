@@ -243,6 +243,15 @@ impl CollectionRunner {
 
     fn set_filter(&mut self, filter: ResultFilter, cx: &mut Context<Self>) {
         if self.results.filter != filter {
+            if let Some(index) = self.results.selected
+                && !self
+                    .run
+                    .as_ref()
+                    .and_then(|run| run.results.get(index))
+                    .is_some_and(|result| filter.shows(result))
+            {
+                self.results.clear_detail();
+            }
             self.results.filter = filter;
             self.reset_results(cx);
         }

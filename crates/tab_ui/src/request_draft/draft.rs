@@ -824,6 +824,9 @@ impl Render for RequestDraft {
                 && request::query_params(&self.request.path).len() + self.request.query.len() <= 2);
         let (split, height) = if compact {
             (&self.compact_split, rems(14.))
+        } else if self.request.body.is_some() {
+            // The format toolbar takes up an extra line above the editor.
+            (&self.split, rems(20.))
         } else if self.storage.location().is_some() {
             (&self.split, rems(18.))
         } else {
