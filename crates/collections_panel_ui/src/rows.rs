@@ -447,10 +447,11 @@ impl CollectionPanel {
     ) -> MenuBuilder {
         let item = &self.tree.items[index];
         let branch = item.is_branch();
+        let is_collection = item.kind == ItemKind::Collection;
         let view = cx.entity().downgrade();
         let focus = self.focus.clone();
         let path = item.path.clone();
-        let run_label = if item.kind == ItemKind::Collection {
+        let run_label = if is_collection {
             "Run collection"
         } else {
             "Run folder"
@@ -502,6 +503,15 @@ impl CollectionPanel {
                     |this, path, window, cx| this.create(NewItem::Folder(&path), window, cx),
                 ))
                 .separator()
+            } else {
+                menu
+            };
+
+            let menu = if is_collection {
+                menu.item(on_panel(
+                    PopupMenuItem::new("Export to Postman"),
+                    |_, path, _, cx| cx.emit(CollectionPanelEvent::ExportPostman(path)),
+                ))
             } else {
                 menu
             };

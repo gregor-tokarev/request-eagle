@@ -79,7 +79,7 @@ impl Auth {
 
     /// The header or query parameter the authorization sends. A request
     /// that sets it itself sends its own instead.
-    pub(crate) fn credential_name(&self) -> Option<(AuthLocation, &str)> {
+    pub fn credential_name(&self) -> Option<(AuthLocation, &str)> {
         match self {
             Self::Inherit | Self::None => None,
             Self::ApiKey(auth) => Some((auth.add_to, auth.key.as_str())),
@@ -104,13 +104,15 @@ impl Auth {
     /// API key header `{{name}}`.
     pub(crate) fn overridden_by(&self, url: &str, query: &[Field], headers: &[Field]) -> bool {
         match self.credential_name() {
-            Some((AuthLocation::Header, name)) => {
-                Field::enabled(headers).any(|(header, _)| header.trim().eq_ignore_ascii_case(name))
+            Some((location @ AuthLocation::Header, name)) => {
+                Field::enabled(headers).any(|(key, _)| location.credential_matches(name, key))
             }
-            Some((AuthLocation::Query, name)) => {
-                Field::enabled(query).any(|(key, _)| key == name)
-                    || Url::parse(url)
-                        .is_ok_and(|url| url.query_pairs().any(|(key, _)| key == name))
+            Some((location @ AuthLocation::Query, name)) => {
+                Field::enabled(query).any(|(key, _)| location.credential_matches(name, key))
+                    || Url::parse(url).is_ok_and(|url| {
+                        url.query_pairs()
+                            .any(|(key, _)| location.credential_matches(name, &key))
+                    })
             }
             None => false,
         }
@@ -175,6 +177,16 @@ impl Auth {
                 headers
             }
             _ => Vec::new(),
+        }
+    }
+}
+
+impl AuthLocation {
+    /// Whether a field's name matches an auth credential in this location.
+    pub fn credential_matches(self, name: &str, key: &str) -> bool {
+        match self {
+            Self::Header => key.trim().eq_ignore_ascii_case(name),
+            Self::Query => key == name,
         }
     }
 }

@@ -4730,12 +4730,15 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "collection",
+ "gpui-pre-reqwest",
+ "gpui-pre-reqwest-client",
  "percent-encoding",
  "request",
  "serde-saphyr 1.3.0",
  "serde_json",
  "tempfile",
  "thiserror 2.0.18",
+ "url",
 ]
 
 [[package]]

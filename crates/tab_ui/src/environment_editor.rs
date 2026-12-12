@@ -259,6 +259,22 @@ impl EnvironmentEditor {
             )
             .child(div().flex_1())
             .child(
+                Button::new("export-environment")
+                    .small()
+                    .ghost()
+                    .label("Export to Postman")
+                    .disabled(self.load_error.is_some())
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        crate::postman_export::export_environment(
+                            &this.name,
+                            &this.saved,
+                            &this.saved_secrets,
+                            window,
+                            cx,
+                        );
+                    })),
+            )
+            .child(
                 Button::new(toggle_id)
                     .debug_selector(move || toggle_id.into())
                     .small()

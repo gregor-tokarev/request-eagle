@@ -234,14 +234,14 @@ pub(crate) fn pick_path<T: 'static>(
 }
 
 /// Ask where to save a file (starting in `Downloads`), write it off the UI
-/// thread, and report the result to `on_done`.
+/// thread, and report the result to `on_done`. Cancelling returns `Ok(None)`.
 pub(crate) fn save_file<T: 'static>(
     suggested_name: &str,
     error_context: &'static str,
     window: &mut Window,
     cx: &mut Context<T>,
     contents: impl FnOnce() -> std::io::Result<Vec<u8>> + Send + 'static,
-    on_done: impl FnOnce(&mut T, Result<PathBuf, SharedString>, &mut Context<T>) + 'static,
+    on_done: impl FnOnce(&mut T, Result<Option<PathBuf>, SharedString>, &mut Context<T>) + 'static,
 ) -> Task<()> {
     let directory = std::env::home_dir()
         .map(|home| home.join("Downloads"))
@@ -251,7 +251,7 @@ pub(crate) fn save_file<T: 'static>(
     let path = cx.prompt_for_new_path(&directory, Some(suggested_name));
 
     cx.spawn_in(window, async move |this, cx| {
-        let saved: Result<PathBuf, SharedString> = match path.await {
+        let saved = match path.await {
             Ok(Ok(Some(path))) => cx
                 .background_executor()
                 .spawn(async move {
@@ -260,10 +260,11 @@ pub(crate) fn save_file<T: 'static>(
                     Ok::<_, std::io::Error>(path)
                 })
                 .await
+                .map(Some)
                 .map_err(|error| format!("{error_context}: {error}").into()),
             Ok(Err(error)) => Err(format!("Could not open the save dialog: {error}").into()),
             // The dialog was cancelled.
-            _ => return,
+            _ => Ok(None),
         };
 
         let _ = this.update(cx, |this, cx| on_done(this, saved, cx));

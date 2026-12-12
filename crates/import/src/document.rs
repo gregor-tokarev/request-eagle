@@ -28,6 +28,8 @@ pub struct CollectionImport {
     /// Requests left out because Request Eagle cannot send their protocol or
     /// HTTP method.
     pub skipped: Vec<String>,
+    /// Guidance shown when a local OpenAPI document needs a server URL.
+    pub needs_base_url: bool,
 }
 
 #[derive(Debug, Error)]
@@ -198,7 +200,7 @@ pub fn parse(source: &str) -> Result<Import, ImportError> {
 
 fn parse_document(document: &Value) -> Result<Import, ImportError> {
     if document.get("openapi").is_some() || document.get("swagger").is_some() {
-        openapi::convert(document).map(Import::Collection)
+        openapi::convert(document, None).map(Import::Collection)
     } else if document.get("info").is_some() && document.get("item").is_some() {
         postman::convert(document).map(Import::Collection)
     } else if document.get("requests").is_some() && document.get("order").is_some() {
@@ -213,7 +215,7 @@ fn parse_document(document: &Value) -> Result<Import, ImportError> {
 }
 
 /// The JSON or YAML document in `source`.
-fn document(source: &str) -> Result<Value, ImportError> {
+pub(crate) fn document(source: &str) -> Result<Value, ImportError> {
     let source = source.trim_start_matches('\u{feff}');
 
     // YAML also reads JSON, but JSON's errors are clearer for JSON files.

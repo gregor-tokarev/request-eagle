@@ -26,7 +26,7 @@
 - Pre-request and post-response JavaScript with the `pm` API, and a Collection Runner that replays a collection for every row of a CSV or JSON file.
 - Flows chain saved requests on a canvas, with branches and loops.
 - Commit, pull and push collections without leaving the app.
-- Imports Postman collections and environments, OpenAPI documents and cURL commands.
+- Imports Postman collections, environments and Git-connected workspaces, OpenAPI documents from files or URLs, and cURL commands. Exports Postman collections and environments and copies individual requests as cURL.
 - Vim mode, eleven theme families and interface sizes from 12 to 24 px.
 - An agent panel for Claude Code, Codex and OpenCode, and a CLI that lets agents run saved requests without the app.
 
@@ -44,6 +44,7 @@ Prices checked in October 2026. The [comparison pages](https://requesteagle.toka
 
 ## Guides
 
+- [Import and export](docs/import-export.md)
 - [Request scripts](docs/scripting.md)
 - [Collection Runner](docs/collection-runner.md)
 - [Flows](docs/flows.md)

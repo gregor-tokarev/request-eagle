@@ -7,6 +7,7 @@ use collection::{ImportedCollection, ImportedItem};
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 use request::{Body, Field, FormPart, HttpRequest, Method, RawLanguage, Request};
 use serde_json::{Map, Value};
+use url::Url;
 
 use crate::{
     CollectionImport, ImportError,
@@ -36,7 +37,10 @@ const PATH_VALUE: &AsciiSet = &CONTROLS
 
 static NULL: Value = Value::Null;
 
-pub(crate) fn convert(document: &Value) -> Result<CollectionImport, ImportError> {
+pub(crate) fn convert(
+    document: &Value,
+    document_url: Option<&Url>,
+) -> Result<CollectionImport, ImportError> {
     // Unquoted YAML versions are numbers.
     let swagger = match (
         text(document.get("openapi")).as_str(),
@@ -50,7 +54,24 @@ pub(crate) fn convert(document: &Value) -> Result<CollectionImport, ImportError>
     };
     let spec = Spec { document, swagger };
 
-    let mut variables = HashMap::from([(BASE_URL.to_owned(), spec.base_url())]);
+    let server = spec.server_url(document_url);
+    let (base_url, needs_base_url) = match Url::parse(&server) {
+        Ok(url) if is_http_server(&url) => (server, false),
+        Err(url::ParseError::RelativeUrlWithoutBase) => {
+            match document_url
+                .and_then(|url| url.join(&server).ok())
+                .filter(is_http_server)
+            {
+                Some(url) => (url.to_string(), false),
+                None => (server, true),
+            }
+        }
+        _ => (server, true),
+    };
+    let mut variables = HashMap::from([(
+        BASE_URL.to_owned(),
+        base_url.trim_end_matches('/').to_owned(),
+    )]);
     let mut folders: Vec<(String, Vec<ImportedItem>)> = Vec::new();
     let mut requests = Vec::new();
     let mut skipped = Vec::new();
@@ -113,7 +134,12 @@ pub(crate) fn convert(document: &Value) -> Result<CollectionImport, ImportError>
             items,
         },
         skipped,
+        needs_base_url,
     })
+}
+
+fn is_http_server(url: &Url) -> bool {
+    matches!(url.scheme(), "http" | "https")
 }
 
 struct Spec<'a> {
@@ -123,34 +149,39 @@ struct Spec<'a> {
 }
 
 impl<'a> Spec<'a> {
-    /// The first server's URL with its variables' defaults, without a
-    /// trailing slash, so request paths can follow it.
-    fn base_url(&self) -> String {
+    /// The first server's URL with its variables' defaults.
+    fn server_url(&self, document_url: Option<&Url>) -> String {
         let document = self.document;
-        let url = if self.swagger {
+        if self.swagger {
             let scheme = match document["schemes"].as_array().map(Vec::as_slice) {
                 Some(schemes @ [first, ..]) if !schemes.iter().any(|scheme| scheme == "https") => {
                     text(Some(first))
                 }
-                _ => "https".to_owned(),
+                Some([_, ..]) => "https".to_owned(),
+                _ => document_url.map_or("https", Url::scheme).to_owned(),
             };
             let base_path = document["basePath"].as_str().unwrap_or_default();
 
-            match document["host"].as_str() {
+            let host = document["host"].as_str().or_else(|| {
+                document_url.map(|url| &url[url::Position::BeforeHost..url::Position::AfterPort])
+            });
+            match host {
                 Some(host) => format!("{scheme}://{host}{base_path}"),
                 None => base_path.to_owned(),
             }
         } else {
             let server = &document["servers"][0];
-            let mut url = text(server.get("url"));
+            let mut url = server["url"]
+                .as_str()
+                .filter(|url| !url.is_empty())
+                .unwrap_or(if document_url.is_some() { "/" } else { "" })
+                .to_owned();
             for (name, variable) in server["variables"].as_object().into_iter().flatten() {
                 url = url.replace(&format!("{{{name}}}"), &text(variable.get("default")));
             }
 
             url
-        };
-
-        url.trim_end_matches('/').to_owned()
+        }
     }
 
     fn request(

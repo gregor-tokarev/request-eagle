@@ -220,12 +220,17 @@ pub fn fill_path_variables<E>(
         };
 
         filled.push_str(&url[written..range.start]);
-        filled.push_str(&escape(&resolve(value)?, &['?', '#', '{', '}']));
+        filled.push_str(&escape_path_variable(&resolve(value)?));
         written = range.end;
     }
 
     filled.push_str(&url[written..]);
     Ok(filled)
+}
+
+/// Escapes a literal path variable value so it cannot start a query or fragment.
+pub fn escape_path_variable(value: &str) -> String {
+    escape(value, &['?', '#', '{', '}'])
 }
 
 /// Append `params` to the URL's query, encoded as sending appended them
