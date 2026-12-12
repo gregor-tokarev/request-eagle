@@ -2,7 +2,6 @@ use gpui_kit::component::{
     button::Button,
     checkbox::Checkbox,
     input::{Input, InputEvent, InputState},
-    radio::{Radio, RadioGroup},
     select::{Select, SelectState},
     *,
 };
@@ -27,6 +26,7 @@ const PROTOCOLS: [(ProxyProtocol, &str); 2] = [
 
 pub(crate) struct ProxySettings {
     draft: ProxyPreferences,
+    mode: Entity<SelectState<SelectOptions>>,
     protocol: Entity<SelectState<SelectOptions>>,
     host: Entity<InputState>,
     port: Entity<InputState>,
@@ -42,6 +42,11 @@ pub(crate) struct ProxySettings {
 impl ProxySettings {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let draft = cx.global::<Preferences>().request.proxy.clone();
+        let (mode, mode_subscription) =
+            enum_select(&MODES, draft.mode, window, cx, |this, mode, cx| {
+                this.draft.mode = mode;
+                this.save(cx);
+            });
         let (protocol, protocol_subscription) = enum_select(
             &PROTOCOLS,
             draft.protocol,
@@ -75,7 +80,7 @@ impl ProxySettings {
                 .default_value(draft.bypass.clone())
         });
 
-        let mut subscriptions = vec![protocol_subscription];
+        let mut subscriptions = vec![mode_subscription, protocol_subscription];
         for input in [&host, &port, &username, &password, &bypass] {
             subscriptions.push(cx.subscribe(input, |this, _, event, cx| {
                 if matches!(event, InputEvent::Change) {
@@ -86,6 +91,7 @@ impl ProxySettings {
 
         Self {
             draft,
+            mode,
             protocol,
             host,
             port,
@@ -363,38 +369,11 @@ impl ProxySettings {
 
 impl Render for ProxySettings {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let modes = RadioGroup::vertical("proxy-connection")
-            .w_full()
-            .selected_index(MODES.iter().position(|&(mode, _)| mode == self.draft.mode))
-            .children(MODES.map(|(mode, label)| {
-                let description = match mode {
-                    ProxyMode::System => "Use proxy settings from your system or environment.",
-                    ProxyMode::Custom => "Choose a proxy server and which requests use it.",
-                    ProxyMode::Disabled => "Connect directly without a proxy.",
-                };
-                Radio::new(label)
-                    .accessibility_label(label)
-                    .w_full()
-                    .p_4()
-                    .gap_3()
-                    .rounded(theme.radius_tokens().lg)
-                    .border_1()
-                    .border_color(theme.border)
-                    .when(mode == self.draft.mode, |row| {
-                        row.bg(theme.primary.opacity(0.07))
-                            .border_color(theme.primary.opacity(0.65))
-                    })
-                    .child(div().font_weight(FontWeight::MEDIUM).child(label))
-                    .child(div().text_color(theme.muted_foreground).child(description))
-            }))
-            .on_click(cx.listener(|this, &index: &usize, _, cx| {
-                let mode = MODES[index].0;
-                if mode != this.draft.mode {
-                    this.draft.mode = mode;
-                    this.save(cx);
-                }
-            }));
+        let connection = div().w(rems(11.875)).flex_shrink_0().child(
+            Select::new(&self.mode)
+                .accessibility_label("Proxy connection")
+                .w_full(),
+        );
 
         page_shell()
             .child(page_header(
@@ -405,10 +384,25 @@ impl Render for ProxySettings {
                 None,
                 cx,
             ))
-            .child(modes)
-            .when(self.draft.mode == ProxyMode::Custom, |this| {
-                this.child(self.custom_fields(cx))
-            })
+            .child(
+                v_flex()
+                    .w_full()
+                    .child(row(
+                        "Connection",
+                        match self.draft.mode {
+                            ProxyMode::System => {
+                                "Use proxy settings from your system or environment."
+                            }
+                            ProxyMode::Custom => "Send requests through the proxy configured below.",
+                            ProxyMode::Disabled => "Connect directly without a proxy.",
+                        },
+                        connection,
+                        cx,
+                    ))
+                    .when(self.draft.mode == ProxyMode::Custom, |this| {
+                        this.child(self.custom_fields(cx))
+                    }),
+            )
             .when_some(self.error.as_deref(), |this, error| {
                 this.child(
                     h_flex().gap_3().flex_wrap()
