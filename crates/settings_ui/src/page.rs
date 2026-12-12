@@ -237,6 +237,13 @@ impl Render for Settings {
                     .min_h_0()
                     .child(self.appearance.clone())
                     .into_any_element(),
+                SettingsPage::Agents if AgentSettings::pin_providers(window) => v_flex()
+                    .flex_1()
+                    .min_h_0()
+                    .items_center()
+                    .p(inset)
+                    .child(self.agents.clone())
+                    .into_any_element(),
                 SettingsPage::Keybindings => h_flex()
                     .flex_1()
                     .min_h_0()

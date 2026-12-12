@@ -244,7 +244,7 @@ impl FlowEditor {
     /// however small that is.
     fn picker_bounds(&self, picker: &Picker) -> Bounds<Pixels> {
         let margin = px(8.);
-        let width = rems(27.)
+        let width = rems(31.)
             .to_pixels(self.rem)
             .min(self.view.size.width - margin * 2.);
         let height = rems(25.)
@@ -406,8 +406,14 @@ pub(super) fn option_row(
         .text_sm()
         .when(selected, |this| this.bg(theme.accent))
         .hover(|this| this.bg(theme.accent.opacity(0.7)))
-        .child(h_flex().flex_none().child(leading))
-        .child(div().flex_none().child(title.into()))
+        .child(
+            h_flex()
+                .flex_none()
+                .min_w_9()
+                .justify_center()
+                .child(leading),
+        )
+        .child(div().min_w(rems(8.)).flex_none().child(title.into()))
         .child(
             div()
                 .min_w_0()

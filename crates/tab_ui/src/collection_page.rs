@@ -7,7 +7,6 @@ use gpui_kit::component::{
     button::*,
     input::{Input, InputEvent, InputState},
     scroll::ScrollableElement as _,
-    tag::Tag,
     *,
 };
 use gpui_kit::{prelude::FluentBuilder as _, *};
@@ -279,28 +278,27 @@ impl CollectionPage {
 
         h_flex()
             .flex_none()
-            .h_10()
+            .h_12()
             .gap_2()
             .child(
-                Tag::secondary()
-                    .small()
+                Icon::default()
+                    .path("icons/package.svg")
+                    .size_5()
                     .flex_none()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child("Collection"),
+                    .text_color(cx.theme().muted_foreground),
             )
             .child(
                 div()
                     .debug_selector(|| "collection-name".into())
-                    .flex_1()
                     .min_w_0()
-                    .max_w(rems(28.))
+                    .w(rems(26.))
                     .child(Input::new(&name).aria_label("Collection name")),
             )
             .child(div().flex_1())
             .child(
                 Button::new("run-collection")
                     .debug_selector(|| "run-collection".into())
-                    .ghost()
+                    .outline()
                     .flex_none()
                     .icon(Icon::default().path("icons/square-play.svg"))
                     .label("Run")

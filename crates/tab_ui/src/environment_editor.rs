@@ -240,7 +240,7 @@ impl EnvironmentEditor {
 
         h_flex()
             .flex_none()
-            .h_10()
+            .h_12()
             .gap_2()
             .child(
                 Icon::new(IconName::Globe)
@@ -251,10 +251,15 @@ impl EnvironmentEditor {
             .child(
                 div()
                     .debug_selector(|| "environment-name".into())
-                    .w(rems(20.))
+                    .w(rems(26.))
                     .min_w_0()
                     .when_some(self.name_input.as_ref(), |this, input| {
-                        this.child(Input::new(input).small().aria_label("Environment name"))
+                        this.child(
+                            Input::new(input)
+                                .small()
+                                .h_8()
+                                .aria_label("Environment name"),
+                        )
                     }),
             )
             .child(
@@ -262,11 +267,8 @@ impl EnvironmentEditor {
                     .debug_selector(move || toggle_id.into())
                     .small()
                     .ghost()
-                    .when(active, |button| {
-                        button
-                            .bg(cx.theme().success.opacity(0.12))
-                            .text_color(cx.theme().success)
-                    })
+                    .flex_none()
+                    .when(active, |button| button.text_color(cx.theme().success))
                     .icon(icon)
                     .label(label)
                     .tooltip(tooltip)
@@ -276,22 +278,16 @@ impl EnvironmentEditor {
                             .update(cx, |environments, cx| environments.set_active(next, cx));
                     })),
             )
-            .child(
-                Button::new("save-environment")
-                    .debug_selector(|| "save-environment".into())
-                    .small()
-                    .primary()
-                    .min_w_20()
-                    .label("Save")
-                    .disabled(!self.is_dirty())
-                    .tooltip("Save variables")
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(SaveEnvironment))),
-            )
+            .child(div().flex_1())
             .child(
                 Button::new("export-environment")
                     .small()
-                    .ghost()
-                    .label("Export to Postman")
+                    .outline()
+                    .h_8()
+                    .flex_none()
+                    .icon(Icon::default().path("icons/download.svg"))
+                    .label("Export")
+                    .tooltip("Export to Postman")
                     .disabled(self.load_error.is_some())
                     .on_click(cx.listener(|this, _, window, cx| {
                         crate::postman_export::export_environment(
@@ -302,6 +298,19 @@ impl EnvironmentEditor {
                             cx,
                         );
                     })),
+            )
+            .child(
+                Button::new("save-environment")
+                    .debug_selector(|| "save-environment".into())
+                    .small()
+                    .primary()
+                    .h_8()
+                    .flex_none()
+                    .min_w_20()
+                    .label("Save")
+                    .disabled(!self.is_dirty())
+                    .tooltip("Save variables")
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(SaveEnvironment))),
             )
     }
 }

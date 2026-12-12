@@ -153,40 +153,46 @@ impl AgentSettings {
             }))
         };
 
+        let description = model
+            .description
+            .strip_prefix(&model.name)
+            .and_then(|rest| rest.strip_prefix(" · "))
+            .unwrap_or(&model.description);
         h_flex()
             .id(SharedString::from(format!("agent-model-{}", model.id)))
             .w_full()
             .min_h_8()
+            .py_1()
             .gap_3()
             .when(!shown, |this| this.text_color(theme.muted_foreground))
             .child(
-                h_flex()
+                v_flex()
                     .flex_1()
                     .min_w_0()
-                    .gap_2()
-                    .child(div().flex_none().child(model.name.clone()))
                     .child(
-                        div()
+                        h_flex()
                             .min_w_0()
-                            .truncate()
-                            .text_xs()
-                            .font_family(theme.mono_font_family.clone())
-                            .text_color(theme.muted_foreground)
-                            .child(model.id.clone()),
-                    ),
+                            .gap_2()
+                            .child(div().min_w_0().text_ellipsis().child(model.name.clone()))
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .truncate()
+                                    .text_xs()
+                                    .font_family(theme.mono_font_family.clone())
+                                    .text_color(theme.muted_foreground)
+                                    .child(model.id.clone()),
+                            ),
+                    )
+                    .when(!description.is_empty(), |this| {
+                        this.child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.muted_foreground)
+                                .child(description.to_owned()),
+                        )
+                    }),
             )
-            .when(!model.description.is_empty(), |this| {
-                this.child(
-                    div()
-                        .w(rems(14.))
-                        .flex_shrink(1.)
-                        .min_w_0()
-                        .text_ellipsis()
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .child(model.description.clone()),
-                )
-            })
             // A hidden model keeps its place, so its row lines up without
             // the buttons that move it.
             .child(

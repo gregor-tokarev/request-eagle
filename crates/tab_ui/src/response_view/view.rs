@@ -350,7 +350,7 @@ impl ResponseView {
         // displace the response tabs or disappear behind them.
         let stacked = self
             .toolbar_width
-            .is_some_and(|width| width < rems(49.).to_pixels(window.rem_size()));
+            .is_some_and(|width| width < rems(55.).to_pixels(window.rem_size()));
         h_flex()
             .flex_none()
             .min_w_0()
@@ -358,7 +358,16 @@ impl ResponseView {
             .when(stacked, |row| {
                 row.flex_col_reverse().items_stretch().gap_1().py_1()
             })
-            .when(!stacked, |row| row.gap_4())
+            .when(!stacked, |row| {
+                row.gap_3().child(
+                    div()
+                        .flex_none()
+                        .pr_3()
+                        .border_r_1()
+                        .border_color(cx.theme().border)
+                        .child("Response"),
+                )
+            })
             .child(
                 Tabs::new("response-sections")
                     .flex()
@@ -407,7 +416,7 @@ impl ResponseView {
                 // status too long for the rest of the row is shortened.
                 let max_width = self.toolbar_width.map(|width| {
                     let rem = window.rem_size();
-                    (width - (TABS_MIN_WIDTH + rems(1.)).to_pixels(rem))
+                    (width - (TABS_MIN_WIDTH + rems(if stacked { 1. } else { 7. })).to_pixels(rem))
                         .max(rems(3.).to_pixels(rem))
                 });
                 let metadata = match events.as_ref().map(|events| events.read(cx)) {

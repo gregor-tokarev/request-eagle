@@ -918,14 +918,11 @@ impl FlowEditor {
                 .blocks
                 .get(&connection.from)
                 .is_some_and(|status| status.sent(&connection.output));
-            let (color, width) = if carried && connection.output == "fail" {
-                (theme.danger, 2.)
-            } else if carried {
-                (theme.success.opacity(0.5), 2.)
+            let path_color = if connection.output == "fail" {
+                theme.danger
             } else {
-                (theme.muted_foreground.opacity(0.55), 1.5)
+                theme.success
             };
-
             let selected = self.selected_connection.as_ref() == Some(connection);
             let touches = |block: &String| *block == connection.from || *block == connection.to;
             let highlighted = selected
@@ -934,11 +931,14 @@ impl FlowEditor {
                 || hovered_block.is_some_and(touches);
 
             if highlighted {
-                // Faint over the blocks, so text it crosses stays readable.
-                emphasized.push((curves.clone(), theme.ring.opacity(0.4), 1.5));
-                wires.push((curves, theme.ring, if selected { 3. } else { 2. }));
+                // Preserve the path a run took while inspecting either endpoint.
+                let highlight = if carried { path_color } else { theme.ring };
+                emphasized.push((curves.clone(), highlight.opacity(0.4), 1.5));
+                wires.push((curves, highlight, if selected { 3. } else { 2. }));
+            } else if carried {
+                wires.push((curves, path_color, 2.));
             } else {
-                wires.push((curves, color, width));
+                wires.push((curves, theme.muted_foreground.opacity(0.55), 1.5));
             }
         }
 

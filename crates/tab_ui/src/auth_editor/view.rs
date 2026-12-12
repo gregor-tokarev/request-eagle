@@ -230,13 +230,6 @@ impl Render for AuthEditor {
                             .child(description(kind, self.target == AuthTarget::Grpc)),
                     ),
             )
-            .child(
-                v_flex()
-                    .flex_1()
-                    .min_w(rems(13.))
-                    .max_w(rems(40.))
-                    .gap_4()
-                    .children(content),
-            )
+            .child(v_flex().flex_1().min_w(rems(13.)).gap_4().children(content))
     }
 }

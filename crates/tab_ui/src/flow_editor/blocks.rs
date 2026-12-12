@@ -41,6 +41,9 @@ pub(super) const NOTE_LABEL: f32 = 20.;
 /// wide on screen, in interface pixels.
 const OUTLINE_TITLE_WIDTH: f32 = 40.;
 
+/// Below this scale favor the shape of the data over individual values.
+const PREVIEW_ZOOM: f32 = 0.85;
+
 /// Canvas pixels as rems, which the zoomed canvas scales.
 fn units(value: f32) -> Rems {
     rems(value / BASE_REM)
@@ -51,6 +54,14 @@ impl FlowEditor {
     /// follow the interface font size.
     fn screen(&self, value: f32) -> Pixels {
         self.rem * (value / BASE_REM)
+    }
+
+    /// Use the outline's screen-space labels when fitting the diagram beside
+    /// the inspector. The port centers and hit targets still follow the canvas.
+    fn screen_label(&self, label: Div) -> Div {
+        label
+            .text_size(self.screen(12.))
+            .line_height(self.screen(16.))
     }
 }
 
@@ -201,6 +212,9 @@ impl FlowEditor {
                     .px(units(12.))
                     .gap(units(8.))
                     .text_xs()
+                    .when(self.viewport.zoom < PREVIEW_ZOOM, |row| {
+                        self.screen_label(row)
+                    })
                     // A row without an input leaves its output the whole width.
                     .when(row_auto_start || input.is_some(), |this| {
                         this.child(
@@ -341,12 +355,9 @@ impl FlowEditor {
             // screen, so it stays readable.
             .when(titled, |this| {
                 this.child(
-                    div()
+                    self.screen_label(div())
                         .px(self.screen(4.))
                         .pt(self.screen(1.))
-                        // The text_xs tier of the interface, not of the zoom.
-                        .text_size(self.screen(12.))
-                        .line_height(self.screen(16.))
                         .text_ellipsis()
                         .text_color(theme.foreground)
                         .child(self.block_title(block, cx)),
@@ -486,13 +497,18 @@ impl FlowEditor {
                 div()
                     .min_w_0()
                     .text_sm()
+                    .when(self.viewport.zoom < PREVIEW_ZOOM, |title| {
+                        self.screen_label(title)
+                    })
                     .font_weight(FontWeight::MEDIUM)
                     .text_ellipsis()
                     .child(self.block_title(block, cx)),
             )
             // A block with its own title still says what it is.
             .when(
-                custom && block_type != BlockType::HttpRequest && self.viewport.zoom >= 0.85,
+                custom
+                    && block_type != BlockType::HttpRequest
+                    && self.viewport.zoom >= PREVIEW_ZOOM,
                 |this| {
                     this.child(
                         div()
@@ -525,6 +541,9 @@ impl FlowEditor {
             .px(units(12.))
             .py(units(6.))
             .text_xs()
+            .when(self.viewport.zoom < PREVIEW_ZOOM, |body| {
+                self.screen_label(body.py_0())
+            })
             .text_color(theme.muted_foreground);
 
         if let Some(error) = last.and_then(|run| run.error.clone()) {
@@ -595,6 +614,11 @@ impl FlowEditor {
             }),
             BlockKind::Delay { milliseconds } => Some(text(format!("Waits {milliseconds} ms"))),
             BlockKind::Display { .. } => {
+                if self.viewport.zoom < PREVIEW_ZOOM
+                    && let Some((_, data)) = last.and_then(|run| run.inputs.first())
+                {
+                    return Some(body.child(display_summary(data, cx)).into_any_element());
+                }
                 return Some(
                     body.text_color(theme.foreground)
                         .child(match status.and_then(|status| status.display.as_ref()) {
@@ -872,6 +896,41 @@ fn port_dot(x: f32, y: f32, connected: bool, target: bool, cx: &App) -> impl Int
         })
 }
 
+/// A short field list instead of the first few lines of indented JSON.
+fn display_summary(data: &Value, cx: &App) -> Div {
+    let theme = cx.theme();
+    let count = |n: usize, unit: &str| format!("{n} {unit}{}", if n == 1 { "" } else { "s" });
+    let summary = |value: &Value| match value {
+        Value::Object(fields) => count(fields.len(), "field"),
+        Value::Array(items) => count(items.len(), "item"),
+        _ => preview::compact(value, 32).to_string(),
+    };
+    let rows = v_flex().mt(units(6.)).gap(units(4.));
+    let Value::Object(fields) = data else {
+        return rows.child(div().line_clamp(3).child(summary(data)));
+    };
+    if fields.is_empty() {
+        return rows.child("Empty object");
+    }
+    let limit = if fields.len() > 4 { 3 } else { 4 };
+    rows.children(fields.iter().take(limit).map(|(key, value)| {
+        h_flex()
+            .gap(units(6.))
+            .justify_between()
+            .child(
+                div()
+                    .min_w_0()
+                    .text_ellipsis()
+                    .text_color(theme.foreground)
+                    .child(key.clone()),
+            )
+            .child(div().min_w_0().text_ellipsis().child(summary(value)))
+    }))
+    .when(fields.len() > 4, |rows| {
+        rows.child(format!("+{} more", fields.len() - limit))
+    })
+}
+
 fn display_element(display: &preview::Display, cx: &App) -> Div {
     let theme = cx.theme();
 
@@ -880,24 +939,28 @@ fn display_element(display: &preview::Display, cx: &App) -> Div {
             // A Display block has space for seven lines. Keep the JSON
             // indentation and elide long values instead of splitting them.
             let mut lines = text.lines();
+            let code = |line: &str| {
+                div()
+                    .h(units(22.))
+                    .font_family(theme.mono_font_family.clone())
+                    .text_ellipsis()
+                    .child(line.to_owned())
+            };
             v_flex()
-                .font_family(theme.mono_font_family.clone())
-                .children(
-                    lines
-                        .by_ref()
-                        .take(6)
-                        .map(|line| div().h(units(22.)).text_ellipsis().child(line.to_owned())),
-                )
+                .children(lines.by_ref().take(6).map(code))
                 .when_some(lines.next(), |this, last| {
                     if lines.next().is_some() {
                         this.child(
-                            div()
+                            h_flex()
+                                .border_t_1()
+                                .border_color(theme.border)
+                                .justify_between()
                                 .text_color(theme.muted_foreground)
-                                .text_ellipsis()
-                                .child("Open for details"),
+                                .child("Open for details")
+                                .child(Icon::new(IconName::ChevronRight).size(units(12.))),
                         )
                     } else {
-                        this.child(div().text_ellipsis().child(last.to_owned()))
+                        this.child(code(last))
                     }
                 })
         }

@@ -135,7 +135,7 @@ impl CollectionPanel {
             })
             .map(|this| match item.kind {
                 ItemKind::Request(method) => {
-                    this.child(div().flex_none().min_w_9().child(method_label(method, cx)))
+                    this.child(div().flex_none().min_w_10().child(method_label(method, cx)))
                 }
                 ItemKind::Folder => this.child(
                     Icon::new(folder_icon)
@@ -568,7 +568,6 @@ fn row_body(depth: usize, extra_indent: f32, cx: &App) -> Div {
         .size_full()
         .rounded(cx.theme().radius_tokens().md)
         .pl(rems(INSET + INDENT * depth as f32 + extra_indent))
-        .pr_1()
         .gap_1()
         .children(indent_guides(depth, cx))
 }
