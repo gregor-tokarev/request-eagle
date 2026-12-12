@@ -457,8 +457,8 @@ impl HistoryPanel {
         let focus = self.focus.clone();
 
         let content = row_box(selected, cx)
-            .gap_1p5()
-            .child(div().flex_none().child(method_label(label, cx)))
+            .gap_1()
+            .child(div().flex_none().min_w_9().child(method_label(label, cx)))
             .child(
                 div()
                     .id("history-address")
@@ -524,6 +524,8 @@ fn outcome_badge(outcome: &Outcome, cx: &App) -> Stateful<Div> {
     let tooltip = details.clone();
     let badge = div()
         .id("history-outcome")
+        .min_w_8()
+        .justify_center()
         .flex_none()
         .flex()
         .items_center()

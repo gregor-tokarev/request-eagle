@@ -50,7 +50,7 @@ pub(crate) fn page_header(
                 .gap_3()
                 .child(
                     div()
-                        .text_2xl()
+                        .text_xl()
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(title),
                 )
@@ -107,7 +107,7 @@ pub(crate) fn row(
                 .flex_1()
                 .min_w(rems(12.5))
                 .gap_1()
-                .child(div().font_weight(FontWeight::SEMIBOLD).child(title.into()))
+                .child(div().font_weight(FontWeight::MEDIUM).child(title.into()))
                 .child(
                     div()
                         .text_color(cx.theme().muted_foreground)
@@ -126,7 +126,7 @@ pub(crate) fn stacked_field(
 ) -> Div {
     bordered_block(cx)
         .gap_2()
-        .child(div().font_weight(FontWeight::SEMIBOLD).child(title.into()))
+        .child(div().font_weight(FontWeight::MEDIUM).child(title.into()))
         .child(
             div()
                 .text_color(cx.theme().muted_foreground)

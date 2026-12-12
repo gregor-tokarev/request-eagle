@@ -428,9 +428,9 @@ impl Render for GitPanel {
             .child(
                 div()
                     .flex_1()
-                    .text_sm()
+                    .text_xs()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Git"),
+                    .child("GIT"),
             )
             .child(
                 Button::new("git-refresh")

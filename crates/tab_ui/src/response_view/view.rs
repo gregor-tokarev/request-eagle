@@ -355,8 +355,6 @@ impl ResponseView {
             .flex_none()
             .min_w_0()
             .min_h_11()
-            .border_t_1()
-            .border_color(cx.theme().border)
             .when(stacked, |row| {
                 row.flex_col_reverse().items_stretch().gap_1().py_1()
             })
@@ -428,12 +426,9 @@ impl ResponseView {
                 row.child(
                     h_flex()
                         .when(stacked, |line| {
-                            line.w_full().justify_between().child(
-                                div()
-                                    .text_sm()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child("Response"),
-                            )
+                            line.w_full()
+                                .justify_between()
+                                .child(div().child("Response"))
                         })
                         .when(!stacked, |line| line.flex_1().justify_end())
                         .child(metadata),

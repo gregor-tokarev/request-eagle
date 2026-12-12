@@ -183,8 +183,7 @@ impl FlowEditor {
             .border_color(theme.border.opacity(0.55))
             .px_3()
             .gap_3()
-            .text_sm()
-            .line_height(rems(1.25))
+            .text_xs()
             .hover(|this| this.bg(theme.muted.opacity(0.5)))
             .child(
                 div()

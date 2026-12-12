@@ -7,7 +7,6 @@ impl Render for TopPanel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let title = h_flex()
             .gap_2()
-            .font_weight(FontWeight::SEMIBOLD)
             .child(
                 Icon::default()
                     .path("icons/logo.svg")

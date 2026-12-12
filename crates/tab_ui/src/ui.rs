@@ -65,8 +65,7 @@ pub(crate) fn section_tab(label: impl Into<SharedString>, selected: bool, cx: &A
         .rounded(cx.theme().radius_tokens().md)
         .text_color(cx.theme().muted_foreground)
         .when(selected, |tab| {
-            tab.bg(cx.theme().primary.opacity(0.14))
-                .font_weight(FontWeight::MEDIUM)
+            tab.bg(cx.theme().primary.opacity(0.12))
                 .text_color(cx.theme().foreground)
         })
         .when(!selected, |tab| {
@@ -123,14 +122,9 @@ pub(crate) fn empty_state(
                 .with_variant(EmptyMediaVariant::Icon)
                 .size_10()
                 .mb_1()
-                .text_lg()
                 .child(media),
         )
-        .title(
-            EmptyTitle::new()
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(title.into()),
-        )
+        .title(EmptyTitle::new().child(title.into()))
         .when_some(description, |header, description| {
             header.description(EmptyDescription::new().child(description))
         });
@@ -507,8 +501,8 @@ pub(crate) fn kv_header(leading_gutter: bool, columns: &[&'static str], cx: &App
         .h_8()
         .bg(cx.theme().table_head)
         .text_xs()
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(cx.theme().foreground)
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(cx.theme().muted_foreground)
         .when(leading_gutter, |row| row.child(div().w_9().flex_none()))
         .children(columns.iter().enumerate().map(|(index, &label)| {
             div()
@@ -593,8 +587,7 @@ pub(crate) fn pairs_table(
                 .border_b_1()
                 .border_color(cx.theme().border)
                 .bg(cx.theme().table_head)
-                .text_xs()
-                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(cx.theme().muted_foreground)
                 .child(
                     div()
                         .w(rems(15.))

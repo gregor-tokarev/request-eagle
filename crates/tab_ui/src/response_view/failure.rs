@@ -37,7 +37,7 @@ impl ResponseView {
                     .child(Icon::new(IconName::TriangleAlert).text_color(cx.theme().danger)),
             )
             .title(
-                EmptyTitle::new().font_weight(FontWeight::SEMIBOLD).child(
+                EmptyTitle::new().child(
                     div()
                         .debug_selector(|| "response-error-title".into())
                         .child(summary.title.clone()),

@@ -827,7 +827,9 @@ impl Render for RequestDraft {
         } else if self.storage.location().is_some() {
             (&self.split, rems(18.))
         } else {
-            (&self.split, rems(15.))
+            // Leave room for the generated headers and the blank entry row
+            // even while the save confirmation is taking up space.
+            (&self.split, rems(17.))
         };
         let request = draft::draft_layout(
             "request-draft",

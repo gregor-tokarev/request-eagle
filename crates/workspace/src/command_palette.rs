@@ -325,7 +325,7 @@ impl ListDelegate for CommandPalette {
                 .h(HEADING_HEIGHT)
                 .px_3()
                 .text_xs()
-                .font_weight(FontWeight::SEMIBOLD)
+                .font_medium()
                 .bg(cx.theme().muted)
                 .text_color(cx.theme().muted_foreground)
                 .child(HEADINGS[section]),

@@ -32,7 +32,6 @@ use tab_ui::{
 };
 
 // Rendering and virtualization share the same relative geometry at every zoom.
-const TAB_HEIGHT: Rems = rems(2.);
 pub(crate) const TAB_BAR_HEIGHT: Rems = rems(2.5);
 
 /// The content of a tab. Each tab owns its page entity, preserving page state
@@ -2113,7 +2112,7 @@ impl MainView {
     fn tab_strip(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let gap = (window.rem_size() * 0.25).round();
         let rem = window.rem_size();
-        let tab_height = TAB_HEIGHT.to_pixels(rem);
+        let tab_height = TAB_BAR_HEIGHT.to_pixels(rem) - px(1.);
         // Reserve the method or icon and close button, then allow roughly
         // half an em per character. Only visible labels need text layout.
         let tab_width = move |tab: &PageTab| {
@@ -2152,7 +2151,7 @@ impl MainView {
                 let overflow = count > 1 && (content_width - gaps) * scale + gaps > width + px(1.);
                 let tab_width = |tab: &PageTab| (tab_width(tab) * scale).floor();
                 let arrow = if overflow {
-                    (tab_height * 0.75).min(width * 0.2)
+                    (rem * 1.5).min(width * 0.2)
                 } else {
                     px(0.)
                 };
@@ -2216,7 +2215,7 @@ impl MainView {
                     if overflow && index > first && x + size > width - arrow {
                         break;
                     }
-                    let tab = this.tab(index, tab, scale < 1., cx).w(size);
+                    let tab = this.tab(index, tab, scale < 1., cx).w(size).h(tab_height);
                     place(tab.into_any_element(), x, size, cx);
                     x += size + gap;
                     end = index + 1;
@@ -2264,7 +2263,7 @@ impl MainView {
         )
         .flex_none()
         .w(content_width)
-        .h(TAB_HEIGHT);
+        .h(tab_height);
 
         Tabs::new("page-tabs")
             .min_w_0()
@@ -2350,6 +2349,10 @@ impl MainView {
                         slot.invisible()
                             .group_hover("page-tab", |this| this.visible())
                     })
+                    .when(!selected, |slot| {
+                        slot.opacity(0.7)
+                            .group_hover("page-tab", |slot| slot.opacity(1.))
+                    })
                     .child(close_button),
             );
 
@@ -2366,22 +2369,35 @@ impl MainView {
             .set_position(index + 1, self.tabs.len())
             .tooltip(move |window, cx| Tooltip::new(full_title.clone()).build(window, cx))
             .flex_none()
-            .h(TAB_HEIGHT)
             .px_1p5()
             .gap_1()
-            .rounded_t(theme.radius_tokens().sm)
+            .relative()
             .text_sm()
-            .when(compact, |tab| tab.px_1().text_size(rems(0.8125)))
+            .when(compact, |tab| tab.px_1())
             .text_color(theme.tab_foreground)
             .when(selected, |this| {
-                this.bg(theme.primary.opacity(0.21))
-                    .border_t_2()
-                    .border_color(theme.primary)
-                    .font_weight(FontWeight::MEDIUM)
+                this.bg(theme.primary.opacity(0.11))
+                    .child(
+                        div()
+                            .absolute()
+                            .top_0()
+                            .left_0()
+                            .right_0()
+                            .h_0p5()
+                            .bg(theme.primary),
+                    )
                     .text_color(theme.tab_active_foreground)
             })
             .when(!selected, |this| {
-                this.border_r_1().border_color(theme.border)
+                this.child(
+                    div()
+                        .absolute()
+                        .right_0()
+                        .top_2()
+                        .bottom_2()
+                        .w_px()
+                        .bg(theme.border),
+                )
             })
             .hover(|this| if selected { this } else { this.bg(theme.muted) })
             .when_some(tab.page.icon(), |this, icon| {
@@ -2441,7 +2457,6 @@ fn prompt_banner(
         .bg(cx.theme().warning.opacity(0.09))
         .border_b_1()
         .border_color(cx.theme().warning.opacity(0.25))
-        .text_sm()
         .child(
             Icon::new(IconName::TriangleAlert)
                 .size_4()
@@ -2463,8 +2478,6 @@ impl Render for MainView {
             .debug_selector(|| "main-tab-bar".into())
             .flex_none()
             .h(TAB_BAR_HEIGHT)
-            // The environment picker runs to the edge.
-            .pl_1()
             .gap_1()
             .bg(cx.theme().tab_bar)
             .border_b_1()

@@ -921,9 +921,9 @@ impl Workspace {
                 div()
                     .min_w_0()
                     .truncate()
-                    .text_sm()
+                    .text_xs()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(label),
+                    .child(label.to_uppercase()),
             )
             .when(count > 0, |this| {
                 this.child(

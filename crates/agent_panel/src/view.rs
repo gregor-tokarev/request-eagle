@@ -127,10 +127,10 @@ impl AgentPanel {
                     } else {
                         "The agent can read code and edit saved requests and flows."
                     })
-                    .child(format!(
+                    .child(div().text_xs().child(format!(
                         "Works in {}",
                         home_relative(self.session.as_ref().map_or(&self.directory, |s| &s.directory))
-                    )),
+                    ))),
             )
             .when(
                 self.briefing.cli.is_none() && self.installed.is_some(),
@@ -140,7 +140,7 @@ impl AgentPanel {
                             .flex_wrap()
                             .gap_x_2()
                             .gap_y_0p5()
-                            .text_sm()
+                            .text_xs()
                             .text_color(theme.muted_foreground)
                             // Wraps, before the link, when the panel is narrow.
                             .child(div().min_w_0().child(
@@ -500,7 +500,7 @@ impl AgentPanel {
                     .when(active, |this| this.focus_ring_style(window, cx))
                     .child(
                         Select::new(&state)
-                            .small()
+                            .xsmall()
                             .appearance(false)
                             .accessibility_label(option.name.clone())
                             .placeholder(label)

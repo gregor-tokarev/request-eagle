@@ -254,7 +254,7 @@ impl EnvironmentEditor {
                     .w(rems(20.))
                     .min_w_0()
                     .when_some(self.name_input.as_ref(), |this, input| {
-                        this.child(Input::new(input).aria_label("Environment name"))
+                        this.child(Input::new(input).small().aria_label("Environment name"))
                     }),
             )
             .child(
@@ -279,6 +279,7 @@ impl EnvironmentEditor {
             .child(
                 Button::new("save-environment")
                     .debug_selector(|| "save-environment".into())
+                    .small()
                     .primary()
                     .min_w_20()
                     .label("Save")

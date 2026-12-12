@@ -200,7 +200,7 @@ impl FlowEditor {
                     .h(units(ROW))
                     .px(units(12.))
                     .gap(units(8.))
-                    .text_size(self.screen((14. * self.viewport.zoom).max(12.)))
+                    .text_xs()
                     // A row without an input leaves its output the whole width.
                     .when(row_auto_start || input.is_some(), |this| {
                         this.child(
@@ -485,8 +485,8 @@ impl FlowEditor {
             .child(
                 div()
                     .min_w_0()
-                    .text_size(self.screen((14. * self.viewport.zoom).max(12.5)))
-                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_sm()
+                    .font_weight(FontWeight::MEDIUM)
                     .text_ellipsis()
                     .child(self.block_title(block, cx)),
             )
@@ -524,8 +524,7 @@ impl FlowEditor {
             .overflow_hidden()
             .px(units(12.))
             .py(units(6.))
-            .text_size(self.screen((14. * self.viewport.zoom).max(12.)))
-            .line_height(units(18.))
+            .text_xs()
             .text_color(theme.muted_foreground);
 
         if let Some(error) = last.and_then(|run| run.error.clone()) {
@@ -883,7 +882,6 @@ fn display_element(display: &preview::Display, cx: &App) -> Div {
             let mut lines = text.lines();
             v_flex()
                 .font_family(theme.mono_font_family.clone())
-                .line_height(units(22.))
                 .children(
                     lines
                         .by_ref()

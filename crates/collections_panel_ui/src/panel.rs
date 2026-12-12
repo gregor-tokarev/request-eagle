@@ -519,14 +519,9 @@ impl Render for CollectionPanel {
                     .px_4()
                     .py_2()
                     .gap_1()
-                    .text_sm()
+                    .text_xs()
                     .text_color(muted)
-                    .child(
-                        div()
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(cx.theme().foreground)
-                            .child(title),
-                    )
+                    .child(div().text_color(cx.theme().foreground).child(title))
                     .child(hint),
             )
         } else {

@@ -212,12 +212,7 @@ impl CookiePage {
                     .flex_none()
                     .text_color(cx.theme().muted_foreground),
             )
-            .child(
-                div()
-                    .text_base()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child("Cookies"),
-            )
+            .child(div().font_weight(FontWeight::MEDIUM).child("Cookies"))
             .child(div().flex_1())
             .child(
                 div()
@@ -288,7 +283,7 @@ impl CookiePage {
                     .border_color(cx.theme().border)
                     .bg(cx.theme().table_head)
                     .text_xs()
-                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(cx.theme().muted_foreground)
                     .children(COLUMNS.map(|(label, share)| column(share).child(label)))
                     .child(div().w_8().flex_none()),
             )

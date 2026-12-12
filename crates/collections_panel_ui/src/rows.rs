@@ -23,8 +23,7 @@ use super::{
 const INDENT: f32 = 1.;
 /// The space before the first level, in rems.
 const INSET: f32 = 0.25;
-/// The column where branches show their chevron and requests leave a gap,
-/// so a request's method starts where a folder's icon does, in rems.
+/// Width of a branch's chevron, in rems. The indent guide runs through its center.
 const CHEVRON: f32 = 1.;
 
 const OPEN_IN_FILE_MANAGER_LABEL: &str = if cfg!(target_os = "macos") {
@@ -123,20 +122,20 @@ impl CollectionPanel {
             .when(drop_position == Some(MovePlacement::Inside), |this| {
                 this.bg(theme.info.opacity(0.25))
             })
-            .child(
-                div()
-                    .flex_none()
-                    .w(rems(if item.is_branch() { CHEVRON } else { 0.25 }))
-                    .flex()
-                    .justify_center()
-                    .text_color(theme.muted_foreground)
-                    .when(item.is_branch(), |this| {
-                        this.child(Icon::new(chevron).size_3())
-                    }),
-            )
+            .when(item.is_branch(), |row| {
+                row.child(
+                    div()
+                        .flex_none()
+                        .w(rems(CHEVRON))
+                        .flex()
+                        .justify_center()
+                        .text_color(theme.muted_foreground)
+                        .child(Icon::new(chevron).size_3()),
+                )
+            })
             .map(|this| match item.kind {
                 ItemKind::Request(method) => {
-                    this.child(div().flex_none().min_w_10().child(method_label(method, cx)))
+                    this.child(div().flex_none().min_w_9().child(method_label(method, cx)))
                 }
                 ItemKind::Folder => this.child(
                     Icon::new(folder_icon)

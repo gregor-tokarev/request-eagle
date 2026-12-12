@@ -73,6 +73,7 @@ pub(crate) fn placeholder(focus: &FocusHandle, window: &Window, cx: &App) -> imp
             .w_full()
             .h_10()
             .px_3()
+            .gap_3()
             .text_color(theme.foreground)
             .accessibility_label(label)
             .child(icon.size_4().flex_none())
@@ -97,6 +98,14 @@ pub(crate) fn placeholder(focus: &FocusHandle, window: &Window, cx: &App) -> imp
             .on_click(move |_, window, cx| focus.dispatch_action(action.as_ref(), window, cx))
     };
 
+    let rule = |angle| {
+        div().flex_1().h_px().bg(linear_gradient(
+            angle,
+            linear_color_stop(theme.primary.opacity(0.), 0.),
+            linear_color_stop(theme.primary.opacity(0.45), 1.),
+        ))
+    };
+
     v_flex()
         .debug_selector(|| "tabs-placeholder".into())
         .size_full()
@@ -108,24 +117,24 @@ pub(crate) fn placeholder(focus: &FocusHandle, window: &Window, cx: &App) -> imp
                 .w_full()
                 .max_w(rems(24.))
                 .child(
-                    h_flex()
-                        .justify_center()
-                        .gap_3()
+                    v_flex()
+                        .items_center()
+                        .gap_1()
                         .mb_6()
                         .child(
-                            Icon::default()
-                                .path("icons/logo.svg")
-                                .size_12()
-                                .text_color(theme.primary),
+                            h_flex()
+                                .w_full()
+                                .gap_4()
+                                .child(rule(90.))
+                                .child(
+                                    Icon::default()
+                                        .path("icons/logo.svg")
+                                        .size_16()
+                                        .text_color(theme.primary),
+                                )
+                                .child(rule(270.)),
                         )
-                        .child(
-                            div()
-                                .min_w_0()
-                                .truncate()
-                                .text_2xl()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child("Request Eagle"),
-                        ),
+                        .child(div().min_w_0().truncate().child("Request Eagle")),
                 )
                 .child(
                     v_flex()
@@ -133,7 +142,11 @@ pub(crate) fn placeholder(focus: &FocusHandle, window: &Window, cx: &App) -> imp
                         .rounded(theme.radius_tokens().lg)
                         .border_1()
                         .border_color(theme.border)
-                        .bg(theme.muted.opacity(0.45))
+                        .bg(linear_gradient(
+                            180.,
+                            linear_color_stop(theme.primary.opacity(0.06), 0.),
+                            linear_color_stop(theme.muted.opacity(0.45), 1.),
+                        ))
                         .children(requests.map(row)),
                 )
                 .child(v_flex().mt_2().px_1().children(commands.map(row))),

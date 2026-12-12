@@ -1665,14 +1665,14 @@ fn auto_start_hint(cx: &App) -> impl IntoElement {
 
 fn section_title(title: &str) -> impl IntoElement {
     div()
-        .text_sm()
+        .text_xs()
         .font_weight(FontWeight::SEMIBOLD)
         .child(SharedString::from(title.to_owned()))
 }
 
 fn muted_note(text: impl Into<SharedString>, cx: &App) -> Div {
     div()
-        .text_sm()
+        .text_xs()
         .text_color(cx.theme().muted_foreground)
         .child(text.into())
 }

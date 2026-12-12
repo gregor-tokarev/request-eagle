@@ -133,14 +133,7 @@ impl Settings {
             .px_3()
             .pb_3()
             .gap_1()
-            .child(
-                div()
-                    .px_2()
-                    .pb_3()
-                    .text_lg()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child("Settings"),
-            )
+            .child(div().px_2().pb_3().child("Settings"))
             .children(
                 self.page_buttons(cx)
                     .into_iter()
@@ -183,7 +176,6 @@ fn nav_button(
         .when(selected, |this| {
             this.bg(theme.sidebar_accent)
                 .text_color(theme.sidebar_accent_foreground)
-                .font_weight(FontWeight::SEMIBOLD)
         })
         .icon(icon.size_4().text_color(if selected {
             theme.sidebar_accent_foreground

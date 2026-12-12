@@ -30,19 +30,6 @@ pub fn init(cx: &mut App) {
     });
     cx.set_global(ThemeCatalog(themes));
 
-    // GPUI's Linux fallback can lack the intermediate weights used by headings
-    // and controls. Prefer an installed UI family with those weights.
-    #[cfg(target_os = "linux")]
-    {
-        let installed = cx.text_system().all_font_names();
-        if let Some(family) = ["Inter", "Noto Sans"]
-            .into_iter()
-            .find(|family| installed.iter().any(|name| name == family))
-        {
-            Theme::global_mut(cx).font_family = family.into();
-        }
-    }
-
     // Stop blinking an idle caret after ten seconds so a focused input does not
     // keep redrawing an otherwise idle window.
     Theme::global_mut(cx).cursor_blink =

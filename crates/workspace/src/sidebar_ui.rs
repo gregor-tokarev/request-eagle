@@ -115,14 +115,9 @@ pub(crate) fn empty_state(title: &'static str, body: &'static str, cx: &App) -> 
         .px_4()
         .py_2()
         .gap_1()
-        .text_sm()
+        .text_xs()
         .text_color(cx.theme().muted_foreground)
-        .child(
-            div()
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(cx.theme().foreground)
-                .child(title),
-        )
+        .child(div().text_color(cx.theme().foreground).child(title))
         .child(body)
 }
 
