@@ -200,7 +200,7 @@ impl FlowEditor {
                     .h(units(ROW))
                     .px(units(12.))
                     .gap(units(8.))
-                    .text_xs()
+                    .text_size(self.screen((14. * self.viewport.zoom).max(12.)))
                     // A row without an input leaves its output the whole width.
                     .when(row_auto_start || input.is_some(), |this| {
                         this.child(
@@ -466,6 +466,8 @@ impl FlowEditor {
         h_flex()
             .flex_none()
             .h(units(HEADER))
+            .bg(color(block_type, cx).opacity(0.09))
+            .rounded_t(theme.radius_tokens().md)
             .px(units(12.))
             .gap(units(8.))
             .border_b_1()
@@ -483,21 +485,24 @@ impl FlowEditor {
             .child(
                 div()
                     .min_w_0()
-                    .text_sm()
-                    .font_weight(FontWeight::MEDIUM)
+                    .text_size(self.screen((14. * self.viewport.zoom).max(12.5)))
+                    .font_weight(FontWeight::SEMIBOLD)
                     .text_ellipsis()
                     .child(self.block_title(block, cx)),
             )
             // A block with its own title still says what it is.
-            .when(custom && block_type != BlockType::HttpRequest, |this| {
-                this.child(
-                    div()
-                        .flex_none()
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .child(block_type.name()),
-                )
-            })
+            .when(
+                custom && block_type != BlockType::HttpRequest && self.viewport.zoom >= 0.85,
+                |this| {
+                    this.child(
+                        div()
+                            .flex_none()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(block_type.name()),
+                    )
+                },
+            )
             .child(div().flex_1())
             .children(status.and_then(|status| status_badge(block, status, cx)))
     }
@@ -519,7 +524,8 @@ impl FlowEditor {
             .overflow_hidden()
             .px(units(12.))
             .py(units(6.))
-            .text_xs()
+            .text_size(self.screen((14. * self.viewport.zoom).max(12.)))
+            .line_height(units(18.))
             .text_color(theme.muted_foreground);
 
         if let Some(error) = last.and_then(|run| run.error.clone()) {
@@ -565,7 +571,16 @@ impl FlowEditor {
                 Some(info) if block.title.as_deref().is_some_and(|t| !t.trim().is_empty()) => {
                     tone(info.name.clone(), theme.foreground)
                 }
-                Some(info) => code(&info.path),
+                Some(info) => {
+                    // Prefer the endpoint on the canvas. The inspector has the full URL.
+                    let path = info
+                        .path
+                        .split_once("://")
+                        .and_then(|(_, host)| host.find('/').map(|at| &host[at..]))
+                        .filter(|path| path.len() > 1)
+                        .unwrap_or(&info.path);
+                    code(path)
+                }
                 None if request.is_empty() => tone("Choose a request".into(), theme.warning),
                 None => tone("The request is no longer saved".into(), theme.danger),
             }),
@@ -637,11 +652,14 @@ impl FlowEditor {
         }
 
         Some(
-            body.children(content)
-                .when_some(notice, |this, notice| {
-                    this.child(tone(notice, theme.warning))
-                })
-                .into_any_element(),
+            body.when(
+                notice.is_none() || body_height(&block.kind) >= 56.,
+                |body| body.children(content),
+            )
+            .when_some(notice, |this, notice| {
+                this.child(tone(notice, theme.warning))
+            })
+            .into_any_element(),
         )
     }
 }
@@ -859,10 +877,32 @@ fn display_element(display: &preview::Display, cx: &App) -> Div {
     let theme = cx.theme();
 
     match display {
-        preview::Display::Text(text) => div()
-            .font_family(theme.mono_font_family.clone())
-            .whitespace_normal()
-            .child(text.clone()),
+        preview::Display::Text(text) => {
+            // A Display block has space for seven lines. Keep the JSON
+            // indentation and elide long values instead of splitting them.
+            let mut lines = text.lines();
+            v_flex()
+                .font_family(theme.mono_font_family.clone())
+                .line_height(units(22.))
+                .children(
+                    lines
+                        .by_ref()
+                        .take(6)
+                        .map(|line| div().h(units(22.)).text_ellipsis().child(line.to_owned())),
+                )
+                .when_some(lines.next(), |this, last| {
+                    if lines.next().is_some() {
+                        this.child(
+                            div()
+                                .text_color(theme.muted_foreground)
+                                .text_ellipsis()
+                                .child("Open for details"),
+                        )
+                    } else {
+                        this.child(div().text_ellipsis().child(last.to_owned()))
+                    }
+                })
+        }
         preview::Display::Table {
             columns,
             rows,
@@ -888,9 +928,11 @@ fn display_element(display: &preview::Display, cx: &App) -> Div {
                 )
                 .children(
                     rows.iter()
+                        .take(7)
                         .map(|row| h_flex().children(row.iter().map(cell))),
                 )
-                .when(*more > 0, |this| {
+                .when(*more > 0 || rows.len() > 7, |this| {
+                    let more = more + rows.len().saturating_sub(7);
                     this.child(
                         div()
                             .text_color(theme.muted_foreground)

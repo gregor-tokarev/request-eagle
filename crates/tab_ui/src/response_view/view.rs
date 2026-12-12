@@ -346,13 +346,21 @@ impl ResponseView {
         };
         let events = self.event_log().is_some();
 
-        // One row at every width. The tabs keep their spacing and scroll when
-        // they do not fit, and the metadata takes the space they leave.
+        // In a drawer, give status and timing their own row so they don't
+        // displace the response tabs or disappear behind them.
+        let stacked = self
+            .toolbar_width
+            .is_some_and(|width| width < rems(49.).to_pixels(window.rem_size()));
         h_flex()
             .flex_none()
             .min_w_0()
             .min_h_11()
-            .gap_3()
+            .border_t_1()
+            .border_color(cx.theme().border)
+            .when(stacked, |row| {
+                row.flex_col_reverse().items_stretch().gap_1().py_1()
+            })
+            .when(!stacked, |row| row.gap_4())
             .child(
                 Tabs::new("response-sections")
                     .flex()
@@ -401,7 +409,7 @@ impl ResponseView {
                 // status too long for the rest of the row is shortened.
                 let max_width = self.toolbar_width.map(|width| {
                     let rem = window.rem_size();
-                    (width - (TABS_MIN_WIDTH + rems(0.75)).to_pixels(rem))
+                    (width - (TABS_MIN_WIDTH + rems(1.)).to_pixels(rem))
                         .max(rems(3.).to_pixels(rem))
                 });
                 let metadata = match events.as_ref().map(|events| events.read(cx)) {
@@ -417,7 +425,19 @@ impl ResponseView {
 
                 // The metadata takes the width the tabs leave, but no less
                 // than its own minimum, so the status always shows.
-                row.child(h_flex().flex_1().justify_end().child(metadata))
+                row.child(
+                    h_flex()
+                        .when(stacked, |line| {
+                            line.w_full().justify_between().child(
+                                div()
+                                    .text_sm()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child("Response"),
+                            )
+                        })
+                        .when(!stacked, |line| line.flex_1().justify_end())
+                        .child(metadata),
+                )
             })
             .on_prepaint({
                 let view = cx.entity().downgrade();
@@ -453,6 +473,7 @@ impl ResponseView {
                 ResponseState::Empty(title) => (
                     Icon::default()
                         .path("icons/send-horizontal.svg")
+                        .text_color(cx.theme().primary)
                         .into_any_element(),
                     title.clone(),
                     ui::shortcut_description(&SendRequest, "to send", window),

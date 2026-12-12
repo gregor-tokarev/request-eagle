@@ -481,8 +481,8 @@ impl AgentSettings {
                 .gap_3()
                 .border_b_1()
                 .border_color(theme.border)
-                .when(selected, |this| this.bg(theme.muted))
-                .hover(|this| this.bg(theme.muted.opacity(0.6)))
+                .when(selected, |this| this.bg(theme.primary.opacity(0.14)))
+                .when(!selected, |this| this.hover(|this| this.bg(theme.muted)))
                 .child(select)
                 .child(
                     div().flex_none().pt_3().pr_3().child(

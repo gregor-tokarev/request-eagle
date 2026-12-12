@@ -37,12 +37,16 @@ pub(crate) fn section_count(count: usize, selected: bool, cx: &App) -> Div {
         .justify_center()
         .rounded(cx.theme().radius_full())
         .bg(if selected {
-            cx.theme().background
+            cx.theme().primary.opacity(0.16)
         } else {
-            cx.theme().muted
+            cx.theme().foreground.opacity(0.06)
         })
         .text_xs()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(if selected {
+            cx.theme().foreground
+        } else {
+            cx.theme().muted_foreground
+        })
         .child(count.to_string())
 }
 
@@ -61,9 +65,13 @@ pub(crate) fn section_tab(label: impl Into<SharedString>, selected: bool, cx: &A
         .rounded(cx.theme().radius_tokens().md)
         .text_color(cx.theme().muted_foreground)
         .when(selected, |tab| {
-            tab.bg(cx.theme().muted).text_color(cx.theme().foreground)
+            tab.bg(cx.theme().primary.opacity(0.14))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(cx.theme().foreground)
         })
-        .hover(|tab| tab.bg(cx.theme().muted))
+        .when(!selected, |tab| {
+            tab.hover(|tab| tab.bg(cx.theme().muted).text_color(cx.theme().foreground))
+        })
         .child(label)
 }
 
@@ -113,9 +121,16 @@ pub(crate) fn empty_state(
         .media(
             EmptyMedia::new()
                 .with_variant(EmptyMediaVariant::Icon)
+                .size_10()
+                .mb_1()
+                .text_lg()
                 .child(media),
         )
-        .title(EmptyTitle::new().child(title.into()))
+        .title(
+            EmptyTitle::new()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(title.into()),
+        )
         .when_some(description, |header, description| {
             header.description(EmptyDescription::new().child(description))
         });
@@ -192,7 +207,7 @@ pub(crate) fn choice_menu<T: Clone + PartialEq + 'static>(
     })
 }
 
-/// A tinted pill badge for statuses such as `200 OK`, `0 OK`, or `STREAMING`.
+/// A tinted pill badge for statuses such as `200 OK`, `OK (0)`, or `STREAMING`.
 pub(crate) fn status_badge(label: impl IntoElement, color: Hsla, cx: &App) -> Div {
     div()
         .px_2()
@@ -492,8 +507,8 @@ pub(crate) fn kv_header(leading_gutter: bool, columns: &[&'static str], cx: &App
         .h_8()
         .bg(cx.theme().table_head)
         .text_xs()
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(cx.theme().muted_foreground)
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(cx.theme().foreground)
         .when(leading_gutter, |row| row.child(div().w_9().flex_none()))
         .children(columns.iter().enumerate().map(|(index, &label)| {
             div()
@@ -577,10 +592,13 @@ pub(crate) fn pairs_table(
                 .flex_none()
                 .border_b_1()
                 .border_color(cx.theme().border)
-                .text_color(cx.theme().muted_foreground)
+                .bg(cx.theme().table_head)
+                .text_xs()
+                .font_weight(FontWeight::SEMIBOLD)
                 .child(
                     div()
                         .w(rems(15.))
+                        .max_w(relative(0.4))
                         .flex_shrink_0()
                         .px_2()
                         .cursor_text()
@@ -615,6 +633,7 @@ pub(crate) fn pairs_table(
                             .flex()
                             .flex_col()
                             .w(rems(15.))
+                            .max_w(relative(0.4))
                             .flex_shrink_0()
                             .px_2()
                             .font_family(cx.theme().mono_font_family.clone())

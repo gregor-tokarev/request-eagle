@@ -7,6 +7,7 @@ use gpui_kit::base::{Tab, Tabs};
 use gpui_kit::component::{
     button::*,
     menu::{DropdownMenu, PopupMenuItem},
+    tooltip::Tooltip,
     *,
 };
 use gpui_kit::{prelude::FluentBuilder as _, *};
@@ -31,7 +32,6 @@ use tab_ui::{
 };
 
 // Rendering and virtualization share the same relative geometry at every zoom.
-const TAB_WIDTH: Rems = rems(12.);
 const TAB_HEIGHT: Rems = rems(2.);
 pub(crate) const TAB_BAR_HEIGHT: Rems = rems(2.5);
 
@@ -197,8 +197,8 @@ impl Page {
             draft => draft.read(cx).storage.name(),
             Page::Flow(editor) => Some(editor.read(cx).name.clone()),
             Page::Collection(page) => Some(page.read(cx).name().to_owned().into()),
-            Page::Runner(runner) => Some(runner.read(cx).name().clone()),
-            Page::Environment(editor) => Some(editor.read(cx).name.clone()),
+            Page::Runner(runner) => Some(format!("Run {}", runner.read(cx).name()).into()),
+            Page::Environment(editor) => Some(format!("Edit {}", editor.read(cx).name).into()),
             Page::Cookies(_) => None,
         )
     }
@@ -408,6 +408,7 @@ pub(crate) struct MainView {
     next_id: u64,
     scroll: ScrollHandle,
     scroll_to_tab: Option<usize>,
+    tab_strip_width: Pixels,
     focus: FocusHandle,
     pending_close: Option<u64>,
     /// The tab that could not be saved, because what it edits was changed
@@ -461,6 +462,7 @@ impl MainView {
             next_id: 1,
             scroll: ScrollHandle::new(),
             scroll_to_tab: None,
+            tab_strip_width: Pixels::ZERO,
             focus: cx.focus_handle(),
             pending_close: None,
             changed_on_disk: None,
@@ -2109,11 +2111,26 @@ impl MainView {
     }
 
     fn tab_strip(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let gap = window.rem_size() * 0.25;
-        let tab_width = TAB_WIDTH.to_pixels(window.rem_size());
-        let tab_height = TAB_HEIGHT.to_pixels(window.rem_size());
-        let stride = tab_width + gap;
-        let content_width = tab_width * self.tabs.len() + gap * self.tabs.len().saturating_sub(1);
+        let gap = (window.rem_size() * 0.25).round();
+        let rem = window.rem_size();
+        let tab_height = TAB_HEIGHT.to_pixels(rem);
+        // Reserve the method or icon and close button, then allow roughly
+        // half an em per character. Only visible labels need text layout.
+        let tab_width = move |tab: &PageTab| {
+            let controls = match tab.label {
+                Some("gRPC" | "WS") | None => 3.5,
+                // Uppercase method labels need more room than the title.
+                Some("DELETE" | "OPTIONS") => 4.7,
+                Some(method) => 2.9 + method.len().min(5) as f32 * 0.6,
+            };
+            let title = tab.title.chars().take(24).count() as f32 * 0.46;
+            (rem * (controls + title).clamp(6.25, 14.)).round()
+        };
+        let content_width = self
+            .tabs
+            .iter()
+            .fold(px(0.), |sum, tab| sum + tab_width(tab))
+            + gap * self.tabs.len().saturating_sub(1);
 
         // Reserve the full scroll extent, but build and lay out only the
         // visible tabs. GPUI's uniform_list only supports vertical lists.
@@ -2122,47 +2139,121 @@ impl MainView {
                 // The parent has its current viewport and clamped scroll
                 // offset now, including on the first frame and after resize.
                 let viewport = this.scroll.bounds();
-                let mut left = -this.scroll.offset().x;
-
-                if let Some(index) = this.scroll_to_tab.take() {
-                    let tab_left = stride * index;
-                    let tab_right = tab_left + tab_width;
-
-                    if tab_left < left || tab_width > viewport.size.width {
-                        left = tab_left;
-                    } else if tab_right > left + viewport.size.width {
-                        left = tab_right - viewport.size.width;
-                    }
+                let width = viewport.size.width;
+                let count = this.tabs.len();
+                if count == 0 || width <= px(0.) {
+                    return Vec::new();
                 }
 
-                left = left.clamp(px(0.), (content_width - viewport.size.width).max(px(0.)));
-                this.scroll.set_offset(point(-left, px(0.)));
+                // Tighten the spacing before reserving space for arrows.
+                // Keep the wheel range independent of the visible tab sizes.
+                let gaps = gap * count.saturating_sub(1);
+                let scale = ((width - gaps) / (content_width - gaps)).clamp(0.9, 1.);
+                let overflow = count > 1 && (content_width - gaps) * scale + gaps > width + px(1.);
+                let tab_width = |tab: &PageTab| (tab_width(tab) * scale).floor();
+                let arrow = if overflow {
+                    (tab_height * 0.75).min(width * 0.2)
+                } else {
+                    px(0.)
+                };
+                let available = width - arrow * 2.;
+                // Earliest tab that can share the strip with the given one.
+                let start_for = |index: usize| {
+                    let mut left = index;
+                    let mut used = tab_width(&this.tabs[index]);
+                    while left > 0 {
+                        used += gap + tab_width(&this.tabs[left - 1]);
+                        if used > available {
+                            break;
+                        }
+                        left -= 1;
+                    }
+                    left
+                };
+                let last = if overflow { start_for(count - 1) } else { 0 };
 
-                let first = (left / stride).floor() as usize;
-                let end =
-                    (((left + viewport.size.width) / stride).ceil() as usize).min(this.tabs.len());
-                let mut tabs = Vec::with_capacity(end.saturating_sub(first));
+                // Map the continuous wheel offset onto whole tabs. Only write
+                // it back for an explicit jump, so small trackpad deltas add up.
+                let extent = (content_width - width).max(px(0.));
+                let mut first = if extent > px(0.) {
+                    ((-this.scroll.offset().x / extent) * last as f32).round() as usize
+                } else {
+                    0
+                }
+                .min(last);
+                if width != this.tab_strip_width {
+                    this.scroll_to_tab = this.selected;
+                    this.tab_strip_width = width;
+                }
+                if let Some(index) = this.scroll_to_tab.take() {
+                    let index = index.min(count - 1);
+                    first = first.clamp(start_for(index), index).min(last);
+                    let offset = extent * (first as f32 / last.max(1) as f32);
+                    this.scroll.set_offset(point(-offset, px(0.)));
+                }
 
-                for index in first..end {
-                    let mut tab = this.tab(index, &this.tabs[index], cx).into_any_element();
-                    tab.layout_as_root(
+                let mut tabs = Vec::new();
+                let mut place = |mut element: AnyElement,
+                                 left: Pixels,
+                                 width: Pixels,
+                                 cx: &mut App| {
+                    element.layout_as_root(
                         size(
-                            AvailableSpace::Definite(tab_width),
+                            AvailableSpace::Definite(width),
                             AvailableSpace::Definite(tab_height),
                         ),
                         window,
                         cx,
                     );
-                    // Use the new offset immediately, so keyboard jumps
-                    // reveal the selected tab in this frame.
-                    tab.prepaint_at(
-                        point(viewport.left() - left + stride * index, bounds.top()),
-                        window,
-                        cx,
-                    );
-                    tabs.push(tab);
-                }
+                    element.prepaint_at(point(viewport.left() + left, bounds.top()), window, cx);
+                    tabs.push(element);
+                };
 
+                let mut x = arrow;
+                let mut end = first;
+                for (index, tab) in this.tabs.iter().enumerate().skip(first) {
+                    let size = tab_width(tab).min(available);
+                    if overflow && index > first && x + size > width - arrow {
+                        break;
+                    }
+                    let tab = this.tab(index, tab, scale < 1., cx).w(size);
+                    place(tab.into_any_element(), x, size, cx);
+                    x += size + gap;
+                    end = index + 1;
+                }
+                if overflow {
+                    for (id, icon, label, x, target) in [
+                        (
+                            "earlier-tabs",
+                            IconName::ChevronLeft,
+                            "Show earlier tabs",
+                            px(0.),
+                            first.checked_sub(1),
+                        ),
+                        (
+                            "later-tabs",
+                            IconName::ChevronRight,
+                            "Show later tabs",
+                            width - arrow,
+                            (end < count).then_some(end),
+                        ),
+                    ] {
+                        let button = Button::new(id)
+                            .ghost()
+                            .small()
+                            .w(arrow)
+                            .h(tab_height)
+                            .icon(icon)
+                            .accessibility_label(label)
+                            .tooltip(label)
+                            .disabled(target.is_none())
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.scroll_to_tab = target;
+                                cx.notify();
+                            }));
+                        place(button.into_any_element(), x, arrow, cx);
+                    }
+                }
                 tabs
             }),
             |_, tabs, window, cx| {
@@ -2184,7 +2275,7 @@ impl MainView {
             .child(strip)
     }
 
-    fn tab(&self, index: usize, tab: &PageTab, cx: &Context<Self>) -> impl IntoElement + use<> {
+    fn tab(&self, index: usize, tab: &PageTab, compact: bool, cx: &Context<Self>) -> Tab {
         let theme = cx.theme();
         let selected = self.selected == Some(index);
         let id = tab.id;
@@ -2205,7 +2296,7 @@ impl MainView {
             div()
                 .flex_1()
                 .min_w_0()
-                .text_ellipsis()
+                .truncate()
                 .child(tab.title.clone())
                 .into_any_element()
         };
@@ -2215,7 +2306,12 @@ impl MainView {
             .ghost()
             .xsmall()
             .size_5()
-            .icon(Icon::new(IconName::Close).size_3())
+            .when(compact, |button| button.size_4())
+            .icon(
+                Icon::new(IconName::Close)
+                    .size_3()
+                    .text_color(theme.muted_foreground),
+            )
             .accessibility_label(format!("Close {}", tab.title))
             .tooltip_with_action("Close tab", &CloseTab, Some("Workspace"))
             .on_click(cx.listener(move |this, _, window, cx| {
@@ -2228,6 +2324,7 @@ impl MainView {
             .relative()
             .flex_none()
             .size_5()
+            .when(compact, |slot| slot.size_4())
             .when(tab.dirty, |this| {
                 this.child(
                     div()
@@ -2249,11 +2346,14 @@ impl MainView {
             .child(
                 div()
                     .size_full()
-                    .invisible()
-                    .group_hover("page-tab", |this| this.visible())
+                    .when(tab.dirty, |slot| {
+                        slot.invisible()
+                            .group_hover("page-tab", |this| this.visible())
+                    })
                     .child(close_button),
             );
 
+        let full_title = tab.title.clone();
         Tab::new(("page-tab", id))
             .debug_selector(move || format!("page-tab-{id}"))
             .group("page-tab")
@@ -2264,17 +2364,24 @@ impl MainView {
                 tab.title.clone()
             })
             .set_position(index + 1, self.tabs.len())
+            .tooltip(move |window, cx| Tooltip::new(full_title.clone()).build(window, cx))
             .flex_none()
-            .w(TAB_WIDTH)
             .h(TAB_HEIGHT)
-            .px_2()
-            .gap_2()
-            .rounded(theme.radius_tokens().md)
+            .px_1p5()
+            .gap_1()
+            .rounded_t(theme.radius_tokens().sm)
             .text_sm()
+            .when(compact, |tab| tab.px_1().text_size(rems(0.8125)))
             .text_color(theme.tab_foreground)
             .when(selected, |this| {
-                this.bg(theme.tokens.tab_active.background)
+                this.bg(theme.primary.opacity(0.21))
+                    .border_t_2()
+                    .border_color(theme.primary)
+                    .font_weight(FontWeight::MEDIUM)
                     .text_color(theme.tab_active_foreground)
+            })
+            .when(!selected, |this| {
+                this.border_r_1().border_color(theme.border)
             })
             .hover(|this| if selected { this } else { this.bg(theme.muted) })
             .when_some(tab.page.icon(), |this, icon| {
@@ -2331,8 +2438,16 @@ fn prompt_banner(
         .px_3()
         .py_2()
         .gap_2()
-        .bg(cx.theme().muted)
-        .child(div().flex_1().child(message.into()))
+        .bg(cx.theme().warning.opacity(0.09))
+        .border_b_1()
+        .border_color(cx.theme().warning.opacity(0.25))
+        .text_sm()
+        .child(
+            Icon::new(IconName::TriangleAlert)
+                .size_4()
+                .text_color(cx.theme().warning),
+        )
+        .child(div().flex_1().min_w_0().child(message.into()))
         .children(buttons)
 }
 

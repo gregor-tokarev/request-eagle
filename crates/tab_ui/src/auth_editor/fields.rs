@@ -415,7 +415,7 @@ pub(super) fn description(kind: AuthKind, grpc: bool) -> &'static str {
         AuthKind::None => "Send no authorization.",
         AuthKind::ApiKey if grpc => "Send a key and value as metadata.",
         AuthKind::ApiKey => "Send a key and value as a header or query parameter.",
-        AuthKind::Bearer => "Send a token in the Authorization header.",
+        AuthKind::Bearer => "Uses the Authorization header.",
         AuthKind::Basic => "Send a username and password in the Authorization header.",
         AuthKind::Digest => {
             "Answer the server's Digest challenge with a username and password. The request is sent again with the answer."

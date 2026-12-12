@@ -1,10 +1,20 @@
-use gpui_kit::component::{ActiveTheme as _, TitleBar};
+use gpui_kit::component::{ActiveTheme as _, Icon, TitleBar, h_flex};
 use gpui_kit::*;
 
 pub struct TopPanel;
 
 impl Render for TopPanel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let title = h_flex()
+            .gap_2()
+            .font_weight(FontWeight::SEMIBOLD)
+            .child(
+                Icon::default()
+                    .path("icons/logo.svg")
+                    .size_5()
+                    .text_color(cx.theme().primary),
+            )
+            .child("Request Eagle");
         // macOS draws the window controls over this bar. Elsewhere the title
         // bar draws them and moves the window, unless the system decorates it.
         if !cfg!(target_os = "macos") {
@@ -14,7 +24,7 @@ impl Render for TopPanel {
                 .on_close_window(|_, _, cx| cx.quit())
                 .bg(cx.theme().tokens.title_bar.background)
                 .text_sm()
-                .child("Request Eagle")
+                .child(title)
                 .into_any_element();
         }
 
@@ -30,7 +40,7 @@ impl Render for TopPanel {
             .h(px(34.))
             .pl_20()
             .text_sm()
-            .child("Request Eagle")
+            .child(title)
             .into_any_element()
     }
 }

@@ -53,6 +53,7 @@ pub struct CollectionPanel {
     pub(super) unfiltered_rows: Option<Arc<Vec<usize>>>,
     pub(super) collapsed: HashSet<usize>,
     pub(super) selected: Option<usize>,
+    pub(super) active_request: Option<PathBuf>,
     /// The branch the last click expanded or collapsed. That can scroll
     /// another row under the pointer, so quick follow-up presses toggle this
     /// branch again unless the list is scrolled in between.
@@ -120,6 +121,7 @@ impl CollectionPanel {
             visible,
             collapsed,
             selected: None,
+            active_request: None,
             clicked_branch: None,
             search,
             query: String::new(),
@@ -204,8 +206,21 @@ impl CollectionPanel {
         }
     }
 
+    /// Keep the open request marked independently of keyboard navigation.
+    pub fn set_active_request(&mut self, path: Option<PathBuf>, cx: &mut Context<Self>) {
+        if self.active_request != path {
+            self.active_request = path;
+            cx.notify();
+        }
+    }
+
     pub fn collection_count(&self) -> usize {
         self.tree.roots.len()
+    }
+
+    /// The displayed tree includes expanded folders and matching requests.
+    pub fn visible_row_count(&self) -> usize {
+        self.visible.len()
     }
 
     /// The collapsed collections and folders in tree order, to restore them
@@ -492,17 +507,26 @@ impl Render for CollectionPanel {
             }));
         let tree = if self.visible.is_empty() {
             let (title, hint) = if self.tree.items.is_empty() {
-                ("No collections yet", "Your collections will appear here.")
+                (
+                    "Save requests together",
+                    "Create a collection or import one.",
+                )
             } else {
                 ("No matching requests", "Try a name, method, or URL.")
             };
             tree.child(
                 v_flex()
-                    .p_4()
+                    .px_4()
+                    .py_2()
                     .gap_1()
-                    .text_xs()
+                    .text_sm()
                     .text_color(muted)
-                    .child(title)
+                    .child(
+                        div()
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(cx.theme().foreground)
+                            .child(title),
+                    )
                     .child(hint),
             )
         } else {
@@ -510,13 +534,15 @@ impl Render for CollectionPanel {
                 uniform_list(
                     "sidebar-scroll",
                     self.visible.len(),
-                    cx.processor(|this, range: std::ops::Range<usize>, _, cx| {
-                        range.map(|row| this.row(row, cx)).collect()
+                    cx.processor(|this, range: std::ops::Range<usize>, window, cx| {
+                        let focused = this.contains_focus(window, cx);
+                        range.map(|row| this.row(row, focused, cx)).collect()
                     }),
                 )
                 .size_full()
                 .track_scroll(&self.scroll_handle),
             )
+            .child(request_eagle_theme::list_fade(&self.scroll_handle))
             .child(Scrollbar::vertical(&self.scroll_handle))
         };
 

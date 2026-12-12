@@ -119,6 +119,12 @@ impl AppearanceSettings {
                     .label(label)
                     .outline()
                     .selected(selected == mode)
+                    .when(selected == mode, |button| {
+                        button
+                            .bg(cx.theme().primary.opacity(0.14))
+                            .border_color(cx.theme().primary)
+                            .text_color(cx.theme().foreground)
+                    })
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.save(|appearance| appearance.mode = mode, cx);
                     }))
@@ -469,6 +475,6 @@ impl Render for AppearanceSettings {
                 .px(padding)
                 .py(layout::page_inset(window)),
             )
-            .child(scroll::Scrollbar::vertical(&self.list))
+            .child(scroll::Scrollbar::vertical(&self.list).mode(scroll::ScrollbarMode::Always))
     }
 }

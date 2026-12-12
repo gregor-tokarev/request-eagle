@@ -112,11 +112,17 @@ pub(crate) fn error_banner(error: impl Into<SharedString>, cx: &App) -> Div {
 /// A muted empty-state explanation for a sidebar list.
 pub(crate) fn empty_state(title: &'static str, body: &'static str, cx: &App) -> Div {
     v_flex()
-        .p_4()
+        .px_4()
+        .py_2()
         .gap_1()
-        .text_xs()
+        .text_sm()
         .text_color(cx.theme().muted_foreground)
-        .child(title)
+        .child(
+            div()
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(cx.theme().foreground)
+                .child(title),
+        )
         .child(body)
 }
 

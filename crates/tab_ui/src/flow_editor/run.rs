@@ -515,18 +515,45 @@ pub(super) fn describe_response(outputs: &[(String, Arc<Value>)]) -> (LogKind, S
 
     (
         kind,
-        format!("{status}{output}: {}", preview::compact(body, 300)).into(),
+        format!("{status}{output}: {}", summarize(body)).into(),
     )
+}
+
+/// Keep short values literal. Clicking the row opens the formatted run
+/// in the inspector, so large payloads only need a recognizable summary.
+fn summarize(value: &Value) -> SharedString {
+    let preview = preview::compact(value, 72);
+    if preview.len() <= 72 && !preview.ends_with('…') {
+        return preview;
+    }
+    match value {
+        Value::Object(fields) => {
+            let keys = fields
+                .keys()
+                .take(3)
+                .map(|key| key.chars().take(24).collect::<String>())
+                .collect::<Vec<_>>()
+                .join(", ");
+            let extra = fields.len().saturating_sub(3);
+            if extra == 0 {
+                format!("{{ {keys} }}").into()
+            } else {
+                format!("{{ {keys} }} +{extra}").into()
+            }
+        }
+        Value::Array(items) => format!("Array · {} items", items.len()).into(),
+        _ => preview,
+    }
 }
 
 /// What a block sent or received, in one line.
 fn describe(verb: &str, values: &[(String, Arc<Value>)]) -> SharedString {
     match values {
         [] => format!("{verb} nothing").into(),
-        [(name, value)] => format!("{name}: {}", preview::compact(value, 300)).into(),
+        [(name, value)] => format!("{name}: {}", summarize(value)).into(),
         values => values
             .iter()
-            .map(|(name, value)| format!("{name}: {}", preview::compact(value, 120)))
+            .map(|(name, value)| format!("{name}: {}", summarize(value)))
             .collect::<Vec<_>>()
             .join(" · ")
             .into(),

@@ -9,7 +9,7 @@ use gpui_kit::component::{
     ActiveTheme as _, Icon, IconName, Selectable as _, Sizable as _,
     button::{Button, ButtonVariants as _},
     h_flex,
-    input::{Editor, EditorState, Input, InputEvent, InputState},
+    input::{Editor, EditorState, Input, InputEvent, InputState, RopeExt as _},
     switch::Switch,
     v_flex,
 };
@@ -687,6 +687,7 @@ impl FlowEditor {
             .border_color(theme.border)
             .bg(theme.background)
             .overflow_y_scroll()
+            .track_scroll(&self.inspector_scroll)
             .p_3()
             .gap_3();
 
@@ -1031,14 +1032,19 @@ impl FlowEditor {
             // A run that arrived since the inspector opened shows once the flow's run ends.
             (Some(_), None) => return None,
             (Some(shown), Some(run)) => {
+                let lines = run.read(cx).text().lines_len();
                 v_flex()
                     .gap_1()
                     .child(run_summary(&shown, cx))
                     .child(code_editor_box(
-                        rems(16.),
+                        // Thirteen code rows and the top inset.
+                        rems(15.25),
                         Editor::new(run).readonly(true).text_xs(),
                         cx,
                     ))
+                    .when(lines > 13, |section| {
+                        section.child(muted_note(format!("{lines} lines · Scroll for more"), cx))
+                    })
             }
             (None, _) => muted_note(
                 "This run's data was let go to keep memory in check. Later runs keep theirs.",
@@ -1659,14 +1665,14 @@ fn auto_start_hint(cx: &App) -> impl IntoElement {
 
 fn section_title(title: &str) -> impl IntoElement {
     div()
-        .text_xs()
+        .text_sm()
         .font_weight(FontWeight::SEMIBOLD)
         .child(SharedString::from(title.to_owned()))
 }
 
 fn muted_note(text: impl Into<SharedString>, cx: &App) -> Div {
     div()
-        .text_xs()
+        .text_sm()
         .text_color(cx.theme().muted_foreground)
         .child(text.into())
 }

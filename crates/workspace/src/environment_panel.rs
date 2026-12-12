@@ -106,7 +106,13 @@ impl EnvironmentPanel {
         cx.stop_propagation();
     }
 
-    fn row(&self, index: usize, name: SharedString, cx: &mut Context<Self>) -> AnyElement {
+    fn row(
+        &self,
+        index: usize,
+        name: SharedString,
+        focused: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         if self.pending_delete.as_ref() == Some(&name) {
             return confirm_row(
                 "environment-delete",
@@ -123,7 +129,7 @@ impl EnvironmentPanel {
         }
 
         let theme = cx.theme();
-        let selected = self.selected == Some(index);
+        let selected = focused && self.selected == Some(index);
         let active = self.environments.read(cx).active() == Some(&name);
         let view = cx.entity().downgrade();
         let focus = self.focus.clone();
@@ -229,7 +235,7 @@ impl Focusable for EnvironmentPanel {
 }
 
 impl Render for EnvironmentPanel {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let environments = self.environments.read(cx);
         let names = environments.names().to_vec();
         let error = environments.error().map(ToOwned::to_owned);
@@ -248,18 +254,14 @@ impl Render for EnvironmentPanel {
                     .overflow_y_scrollbar()
                     .when(names.is_empty(), |this| {
                         this.child(empty_state(
-                            "No environments yet",
-                            "Create one to share variables, such as a host or token, \
-                             across collections.",
+                            "Share variables",
+                            "Switch servers or tokens together.",
                             cx,
                         ))
                     })
-                    .children(
-                        names
-                            .into_iter()
-                            .enumerate()
-                            .map(|(index, name)| self.row(index, name, cx)),
-                    ),
+                    .children(names.into_iter().enumerate().map(|(index, name)| {
+                        self.row(index, name, self.focus.contains_focused(window, cx), cx)
+                    })),
             )
     }
 }

@@ -40,7 +40,7 @@ type PanelMenuAction =
     fn(&mut CollectionPanel, PathBuf, &mut Window, &mut Context<CollectionPanel>);
 
 impl CollectionPanel {
-    pub(super) fn row(&self, row: usize, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn row(&self, row: usize, focused: bool, cx: &Context<Self>) -> AnyElement {
         let index = self.visible[row];
         let item = &self.tree.items[index];
 
@@ -67,7 +67,11 @@ impl CollectionPanel {
             .flatten();
         let menu = self.row_menu(index, delete_label, cx);
         let expanded = !self.query.is_empty() || !self.collapsed.contains(&index);
-        let selected = self.selected == Some(index);
+        let selected = if focused {
+            self.selected == Some(index)
+        } else {
+            self.active_request.as_ref() == Some(&item.path)
+        };
         let theme = cx.theme();
         let drop_position = self
             .drop_target
@@ -95,7 +99,10 @@ impl CollectionPanel {
                 .child(Input::new(&rename.input).small())
                 .into_any_element()
         } else {
+            let title = item.label.clone();
             div()
+                .id(("collection-label", index))
+                .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
                 .flex_1()
                 .min_w_0()
                 .text_ellipsis()
@@ -119,7 +126,7 @@ impl CollectionPanel {
             .child(
                 div()
                     .flex_none()
-                    .w(rems(CHEVRON))
+                    .w(rems(if item.is_branch() { CHEVRON } else { 0.25 }))
                     .flex()
                     .justify_center()
                     .text_color(theme.muted_foreground)
@@ -129,7 +136,7 @@ impl CollectionPanel {
             )
             .map(|this| match item.kind {
                 ItemKind::Request(method) => {
-                    this.child(div().flex_none().mr_1().child(method_label(method, cx)))
+                    this.child(div().flex_none().min_w_10().child(method_label(method, cx)))
                 }
                 ItemKind::Folder => this.child(
                     Icon::new(folder_icon)
@@ -138,8 +145,14 @@ impl CollectionPanel {
                         .mr_1()
                         .text_color(theme.muted_foreground),
                 ),
-                // Collections are the roots of the tree, so their name is enough.
-                ItemKind::Collection | ItemKind::Empty => this,
+                ItemKind::Collection => this.child(
+                    Icon::default()
+                        .path("icons/package.svg")
+                        .size_4()
+                        .mr_1()
+                        .text_color(theme.muted_foreground),
+                ),
+                ItemKind::Empty => this,
             })
             .child(label)
             .when(rename.is_none(), |this| {
@@ -177,7 +190,12 @@ impl CollectionPanel {
                             .child(format!("{count}")),
                     )
                 })
-                .child(self.overflow_menu_slot(index, selected, menu.clone(), cx))
+                .child(self.overflow_menu_slot(
+                    index,
+                    focused && selected,
+                    menu.clone(),
+                    cx,
+                ))
             });
 
         let el = row_shell(ElementId::Path(item.path.clone().into()), index)

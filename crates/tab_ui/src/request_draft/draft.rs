@@ -70,6 +70,7 @@ pub struct RequestDraft {
     pub(super) variable_sessions: EnvironmentSessions,
     pub(super) response: Entity<ResponseView>,
     split: Entity<ResizableState>,
+    compact_split: Entity<ResizableState>,
     /// The request as a cURL command, beside it while open.
     pub(super) code_snippet: SnippetPanel<Self>,
     pub(super) exchange: Exchange,
@@ -181,6 +182,7 @@ impl RequestDraft {
             variable_sessions: sessions,
             response,
             split,
+            compact_split: cx.new(|_| ResizableState::default()),
             code_snippet: SnippetPanel::default(),
             exchange: Exchange::Idle,
             executor: None,
@@ -436,7 +438,7 @@ impl RequestDraft {
         // Unvisited tabs only need request data. Creating an InputState also
         // registers window and keystroke listeners, so wait until it is visible.
         let url = VariableField::new(
-            "Enter URL or paste text",
+            "Enter a URL or paste a cURL command",
             self.request.path.clone(),
             self.variables.clone(),
             window,
@@ -814,11 +816,24 @@ fn filled_path_variables(values: &[(String, String)]) -> HashSet<String> {
 
 impl Render for RequestDraft {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Keep a separate divider position for short forms so switching to
+        // Auth does not discard the space the user gave their body editor.
+        let compact = self.section == RequestSection::Auth
+            || (self.section == RequestSection::Params
+                && path_variable_names(&self.request.path).is_empty()
+                && request::query_params(&self.request.path).len() + self.request.query.len() <= 2);
+        let (split, height) = if compact {
+            (&self.compact_split, rems(14.))
+        } else if self.storage.location().is_some() {
+            (&self.split, rems(18.))
+        } else {
+            (&self.split, rems(15.))
+        };
         let request = draft::draft_layout(
             "request-draft",
             "request-response-split",
-            &self.split,
-            rems(20.),
+            split,
+            height,
             rems(14.),
             self.address.clone(),
             self.configuration.clone(),

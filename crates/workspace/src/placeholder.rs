@@ -1,5 +1,6 @@
 use gpui_kit::component::{button::*, *};
 use gpui_kit::*;
+use request_eagle_theme::protocol_icon;
 use request_eagle_theme::shortcut_keycaps;
 
 use crate::actions::{
@@ -12,66 +13,69 @@ use crate::actions::{
 /// the workspace wherever focus is.
 pub(crate) fn placeholder(focus: &FocusHandle, window: &Window, cx: &App) -> impl IntoElement {
     let theme = cx.theme();
-    let commands: [(&'static str, &'static str, &dyn Action); 4] = [
-        ("placeholder-new-request", "New request", &NewTab),
-        ("placeholder-import", "Import", &ImportCollection),
-        (
-            "placeholder-find",
-            "Find in workspace",
-            &ToggleCommandPalette,
-        ),
-        (
-            "placeholder-new-collection",
-            "New collection",
-            &NewCollection,
-        ),
-    ];
-    let kinds: [(&'static str, &'static str, &'static str, &dyn Action); 4] = [
+    let requests: [(&str, &str, Icon, &dyn Action); 4] = [
         (
             "placeholder-new-http",
-            "icons/protocol-http.svg",
             "New HTTP request",
+            protocol_icon("HTTP", cx),
             &NewTab,
         ),
         (
             "placeholder-new-grpc",
-            "icons/protocol-grpc.svg",
             "New gRPC request",
+            protocol_icon("gRPC", cx),
             &NewGrpcTab,
         ),
         (
             "placeholder-new-websocket",
-            "icons/protocol-websocket.svg",
             "New WebSocket request",
+            protocol_icon("WS", cx),
             &NewWebSocketTab,
         ),
         (
             "placeholder-new-flow",
-            "icons/workflow.svg",
             "New flow",
+            Icon::default()
+                .path("icons/workflow.svg")
+                .text_color(theme.primary),
             &NewFlow,
         ),
     ];
+    let commands: [(&str, &str, Icon, &dyn Action); 3] = [
+        (
+            "placeholder-new-collection",
+            "New collection",
+            Icon::new(IconName::Folder),
+            &NewCollection,
+        ),
+        (
+            "placeholder-import",
+            "Import",
+            Icon::default().path("icons/import.svg"),
+            &ImportCollection,
+        ),
+        (
+            "placeholder-find",
+            "Find in workspace",
+            Icon::new(IconName::Search),
+            &ToggleCommandPalette,
+        ),
+    ];
 
-    let run = |action: &dyn Action| {
+    let row = |(id, label, icon, action): (&'static str, &'static str, Icon, &dyn Action)| {
         let focus = focus.clone();
+        let shortcut = shortcut(action, window, cx);
         let action = action.boxed_clone();
 
-        move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
-            focus.dispatch_action(action.as_ref(), window, cx)
-        }
-    };
-
-    let command_rows = commands.map(|(id, label, action)| {
         Button::new(id)
             .debug_selector(move || id.into())
             .ghost()
             .w_full()
-            .text_color(theme.muted_foreground)
+            .h_10()
+            .px_3()
+            .text_color(theme.foreground)
             .accessibility_label(label)
-            // Each line fills the row and the row clips what wraps, so a
-            // shortcut without room drops below it rather than squeezing the
-            // label.
+            .child(icon.size_4().flex_none())
             .child(
                 h_flex()
                     .flex_1()
@@ -80,62 +84,59 @@ pub(crate) fn placeholder(focus: &FocusHandle, window: &Window, cx: &App) -> imp
                     .flex_wrap()
                     .gap_2()
                     .overflow_hidden()
+                    // Let the shortcut wrap out of sight before truncating the action.
                     .child(
-                        div()
+                        h_flex()
                             .flex_grow(1.)
                             .min_w_0()
                             .h_full()
-                            .flex()
-                            .items_center()
                             .child(div().truncate().child(label)),
                     )
-                    .children(shortcut(action, window, cx)),
+                    .children(shortcut),
             )
-            .on_click(run(action))
-    });
-    let kind_buttons = kinds.map(|(id, icon, label, action)| {
-        Button::new(id)
-            .debug_selector(move || id.into())
-            .ghost()
-            .icon(Icon::default().path(icon))
-            .text_color(theme.muted_foreground)
-            .accessibility_label(label)
-            .tooltip_with_action(label, action, Some("Workspace"))
-            .on_click(run(action))
-    });
+            .on_click(move |_, window, cx| focus.dispatch_action(action.as_ref(), window, cx))
+    };
 
-    // The mark and the commands narrow with a narrow pane, such as beside a
-    // wide sidebar.
     v_flex()
         .debug_selector(|| "tabs-placeholder".into())
         .size_full()
         .px_4()
         .items_center()
         .justify_center()
-        .gap_8()
-        .child(
-            div()
-                .flex_none()
-                .w_full()
-                .max_w(rems(10.))
-                .aspect_square()
-                .p(rems(1.5))
-                .rounded(theme.radius_full())
-                .bg(theme.muted)
-                .child(
-                    Icon::default()
-                        .path("icons/logo.svg")
-                        .size_full()
-                        .text_color(theme.background),
-                ),
-        )
         .child(
             v_flex()
-                .flex_none()
                 .w_full()
-                .max_w(rems(18.))
-                .children(command_rows)
-                .child(h_flex().flex_wrap().mt_3().children(kind_buttons)),
+                .max_w(rems(24.))
+                .child(
+                    h_flex()
+                        .justify_center()
+                        .gap_3()
+                        .mb_6()
+                        .child(
+                            Icon::default()
+                                .path("icons/logo.svg")
+                                .size_12()
+                                .text_color(theme.primary),
+                        )
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .text_2xl()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child("Request Eagle"),
+                        ),
+                )
+                .child(
+                    v_flex()
+                        .p_1()
+                        .rounded(theme.radius_tokens().lg)
+                        .border_1()
+                        .border_color(theme.border)
+                        .bg(theme.muted.opacity(0.45))
+                        .children(requests.map(row)),
+                )
+                .child(v_flex().mt_2().px_1().children(commands.map(row))),
         )
 }
 

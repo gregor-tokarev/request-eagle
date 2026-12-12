@@ -212,7 +212,12 @@ impl CookiePage {
                     .flex_none()
                     .text_color(cx.theme().muted_foreground),
             )
-            .child(div().font_weight(FontWeight::MEDIUM).child("Cookies"))
+            .child(
+                div()
+                    .text_base()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child("Cookies"),
+            )
             .child(div().flex_1())
             .child(
                 div()
@@ -281,8 +286,9 @@ impl CookiePage {
                     .flex_none()
                     .border_b_1()
                     .border_color(cx.theme().border)
+                    .bg(cx.theme().table_head)
                     .text_xs()
-                    .text_color(cx.theme().muted_foreground)
+                    .font_weight(FontWeight::SEMIBOLD)
                     .children(COLUMNS.map(|(label, share)| column(share).child(label)))
                     .child(div().w_8().flex_none()),
             )
@@ -482,8 +488,7 @@ impl Render for CookiePage {
                     .text_xs()
                     .text_color(cx.theme().muted_foreground)
                     .child(
-                        "Cookies that responses set are kept here and sent with later requests \
-                         to the same sites. They stay until they expire or you delete them.",
+                        "Requests reuse cookies for matching sites until they expire or you delete them.",
                     ),
             )
             .when(!enabled, |this| {

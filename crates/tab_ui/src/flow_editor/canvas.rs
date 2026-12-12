@@ -702,8 +702,21 @@ impl FlowEditor {
                         move |bounds, window, cx| {
                             let _ = entity.update(cx, |this, _| {
                                 let mut redraw = this.view.size != bounds.size;
+                                // Keep a fitted graph in view when the log or
+                                // inspector opens, preserving manual zoom and pan.
+                                let refit = redraw
+                                    && this.drag.is_none()
+                                    && geometry::union(this.layouts.values().map(|l| l.bounds))
+                                        .is_some_and(|content| {
+                                            this.viewport
+                                                == geometry::Viewport::fit(
+                                                    content,
+                                                    this.view.size,
+                                                    this.rem,
+                                                )
+                                        });
                                 this.view = bounds;
-                                if !this.fitted && bounds.size.width > px(0.) {
+                                if (!this.fitted || refit) && bounds.size.width > px(0.) {
                                     this.fitted = true;
                                     this.fit_viewport();
                                     redraw = true;
@@ -856,7 +869,7 @@ impl FlowEditor {
                         .text_sm()
                         .text_color(theme.muted_foreground)
                         .child("This flow has no blocks")
-                        .child("Right-click the canvas or choose Block to add one"),
+                        .child("Right-click the canvas or choose Add block"),
                 )
             })
             .when_some(self.picker.as_ref(), |this, picker| {
@@ -970,7 +983,7 @@ impl FlowEditor {
                     .small()
                     .ghost()
                     .icon(IconName::Plus)
-                    .label("Block")
+                    .label("Add block")
                     .tooltip_with_action("Add a block", &AddBlock, Some("FlowCanvas"))
                     .on_click(cx.listener(|this, _, window, cx| {
                         let center = this.view_center();

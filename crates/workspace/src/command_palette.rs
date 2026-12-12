@@ -136,7 +136,9 @@ impl CommandPalette {
                 .child(
                     div().debug_selector(|| "command-palette".into()).child(
                         List::new(&dialog_state)
-                            .search_placeholder("Type a command or search…")
+                            .search_placeholder(
+                                "Search commands, requests, collections and environments…",
+                            )
                             .max_h(rems(24.)),
                     ),
                 )
@@ -323,7 +325,8 @@ impl ListDelegate for CommandPalette {
                 .h(HEADING_HEIGHT)
                 .px_3()
                 .text_xs()
-                .font_medium()
+                .font_weight(FontWeight::SEMIBOLD)
+                .bg(cx.theme().muted)
                 .text_color(cx.theme().muted_foreground)
                 .child(HEADINGS[section]),
         )
@@ -360,7 +363,7 @@ impl ListDelegate for CommandPalette {
             .text_sm()
             .text_color(cx.theme().muted_foreground)
             .when(self.revealed && !self.searching_requests, |this| {
-                this.child("No matching commands, requests, collections or environments.")
+                this.child("No matches. Try a different name or HTTP method.")
             })
     }
 

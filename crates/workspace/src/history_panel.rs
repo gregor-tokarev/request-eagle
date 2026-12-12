@@ -407,7 +407,7 @@ impl HistoryPanel {
         }
     }
 
-    fn row(&self, row: usize, cx: &mut Context<Self>) -> AnyElement {
+    fn row(&self, row: usize, focused: bool, cx: &mut Context<Self>) -> AnyElement {
         let index = match &self.rows[row] {
             Row::Day(label) => {
                 return div()
@@ -429,12 +429,27 @@ impl HistoryPanel {
 
         let entry = self.entry(index);
         let id = entry.id.clone();
-        let selected = self.selected.as_ref() == Some(&id);
+        let selected = focused && self.selected.as_ref() == Some(&id);
         let label: SharedString = entry.label.clone().into();
-        let address: SharedString = match short_address(&entry.address) {
-            "" => "Untitled".into(),
-            address => address.to_owned().into(),
+        // Same-host requests are common. Keep the endpoint in view, and
+        // show the full address, including the host and query, on hover.
+        let address = short_address(&entry.address);
+        let path = address.split(['?', '#']).next().unwrap_or_default();
+        let endpoint: SharedString = match path.find('/') {
+            Some(start) if entry.label == "gRPC" => {
+                let service = &path[start + 1..];
+                service
+                    .rsplit('.')
+                    .next()
+                    .unwrap_or(service)
+                    .to_owned()
+                    .into()
+            }
+            Some(start) if path.len() > start + 1 => path[start..].to_owned().into(),
+            _ if address.is_empty() => "Untitled".into(),
+            _ => address.to_owned().into(),
         };
+        let full_address: SharedString = entry.address.clone().into();
         let time = DateTime::<Local>::from(entry.sent_at())
             .format("%H:%M")
             .to_string();
@@ -442,9 +457,19 @@ impl HistoryPanel {
         let focus = self.focus.clone();
 
         let content = row_box(selected, cx)
-            .pr_2()
+            .gap_1p5()
             .child(div().flex_none().child(method_label(label, cx)))
-            .child(div().flex_1().min_w_0().text_ellipsis().child(address))
+            .child(
+                div()
+                    .id("history-address")
+                    .flex_1()
+                    .min_w_0()
+                    .text_ellipsis()
+                    .child(endpoint)
+                    .tooltip(move |window, cx| {
+                        Tooltip::new(full_address.clone()).build(window, cx)
+                    }),
+            )
             .when_some(entry.outcome.as_ref(), |this, outcome| {
                 this.child(outcome_badge(outcome, cx))
             })
@@ -533,7 +558,7 @@ fn outcome_badge(outcome: &Outcome, cx: &App) -> Stateful<Div> {
             status.to_string(),
             StatusCode::from_u16(*status).map_or(theme.danger, |status| status_color(status, cx)),
         ),
-        Outcome::Grpc { code: 0, .. } => code(badge, "0".into(), theme.success),
+        Outcome::Grpc { code: 0, .. } => code(badge, "OK".into(), theme.success),
         Outcome::Grpc { code: status, .. } => code(badge, status.to_string(), theme.danger),
         Outcome::Closed { .. } => icon(
             badge,
@@ -541,6 +566,9 @@ fn outcome_badge(outcome: &Outcome, cx: &App) -> Stateful<Div> {
             theme.muted_foreground,
             details.clone(),
         ),
+        Outcome::Failed(message) if message == "Request cancelled" => {
+            icon(badge, IconName::CircleX, theme.muted_foreground, details)
+        }
         Outcome::Failed(_) => icon(
             badge,
             IconName::TriangleAlert,
@@ -676,10 +704,7 @@ impl Render for HistoryPanel {
                     .on_key_down(cx.listener(Self::on_key_down))
                     .child(if empty {
                         let (title, body) = if self.count() == 0 {
-                            (
-                                "No requests yet",
-                                "Requests you send appear here, with their responses.",
-                            )
+                            ("No requests yet", "Revisit past responses here.")
                         } else {
                             ("No matching requests", "Try a method or URL.")
                         };
@@ -689,15 +714,19 @@ impl Render for HistoryPanel {
                         uniform_list(
                             "history-scroll",
                             self.rows.len(),
-                            cx.processor(|this, range: std::ops::Range<usize>, _, cx| {
-                                range.map(|row| this.row(row, cx)).collect()
+                            cx.processor(|this, range: std::ops::Range<usize>, window, cx| {
+                                let focused = this.contains_focus(window, cx);
+                                range.map(|row| this.row(row, focused, cx)).collect()
                             }),
                         )
                         .size_full()
                         .track_scroll(&self.scroll)
                         .into_any_element()
                     })
-                    .when(!empty, |this| this.child(Scrollbar::vertical(&self.scroll))),
+                    .when(!empty, |this| {
+                        this.child(request_eagle_theme::list_fade(&self.scroll))
+                            .child(Scrollbar::vertical(&self.scroll))
+                    }),
             )
     }
 }

@@ -18,7 +18,7 @@ impl AuthEditor {
     fn row(label: &'static str, control: impl IntoElement, cx: &App) -> Div {
         v_flex()
             .w_full()
-            .gap_2()
+            .gap_1()
             .child(div().text_color(cx.theme().muted_foreground).child(label))
             .child(control)
     }
@@ -107,11 +107,15 @@ impl AuthEditor {
     /// What an inheriting request sends.
     fn inherited_note(&self, cx: &App) -> Div {
         let muted = cx.theme().muted_foreground;
-        let note = div().debug_selector(|| "auth-inherited".into());
+        let note = div()
+            .debug_selector(|| "auth-inherited".into())
+            .p_3()
+            .rounded(cx.theme().radius_tokens().md)
+            .bg(cx.theme().muted);
 
         let Some(inherited) = &self.inherited else {
             return note.text_color(muted).child(
-                "This request is not saved in a collection, so it sends no authorization. Save it in a collection to use the collection's.",
+                "Save this request in a collection to inherit its authorization. Until then, it sends no credentials.",
             );
         };
 
@@ -203,13 +207,15 @@ impl Render for AuthEditor {
             .w_full()
             .items_start()
             .flex_wrap()
-            .gap_6()
+            .gap_x_6()
+            .gap_y_2()
             .pb_3()
             .child(
                 v_flex()
-                    .w(rems(16.))
+                    .w(rems(15.))
+                    .max_w_full()
                     .flex_none()
-                    .gap_2()
+                    .gap_1()
                     .child(div().font_weight(FontWeight::MEDIUM).child("Auth Type"))
                     .child(
                         div().debug_selector(|| "auth-type".into()).child(
@@ -227,7 +233,7 @@ impl Render for AuthEditor {
             .child(
                 v_flex()
                     .flex_1()
-                    .min_w(rems(20.))
+                    .min_w(rems(13.))
                     .max_w(rems(40.))
                     .gap_4()
                     .children(content),

@@ -906,12 +906,26 @@ impl WebSocketDraft {
         v_flex()
             .size_full()
             .min_h_0()
-            .gap_2()
+            .border_1()
+            .border_color(cx.theme().border)
+            .rounded(cx.theme().radius_tokens().md)
+            .overflow_hidden()
             .child(message.render("websocket-message", "WebSocket message", cx))
             .child(
                 h_flex()
                     .flex_none()
+                    .px_2()
+                    .h_10()
                     .gap_2()
+                    .border_t_1()
+                    .border_color(cx.theme().border)
+                    .bg(cx.theme().table_head)
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(cx.theme().muted_foreground)
+                            .child("Text message"),
+                    )
                     .child(div().flex_1())
                     .child(message.vim)
                     .child(

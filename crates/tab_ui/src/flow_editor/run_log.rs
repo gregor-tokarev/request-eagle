@@ -1,6 +1,7 @@
 use gpui_kit::component::{
-    ActiveTheme as _, Icon, IconName, Selectable as _, Sizable as _,
+    ActiveTheme as _, Icon, IconName, Sizable as _,
     button::{Button, ButtonVariants as _},
+    checkbox::Checkbox,
     h_flex,
     scroll::Scrollbar,
     v_flex,
@@ -61,17 +62,24 @@ impl FlowEditor {
                         )
                     })
                     .child(div().flex_1())
+                    .when(count > 0 && !filterable, |this| {
+                        this.child(
+                            div()
+                                .min_w_0()
+                                .text_ellipsis()
+                                .text_xs()
+                                .text_color(theme.muted_foreground)
+                                .child("Select a block run to inspect its data"),
+                        )
+                    })
                     .when(filterable, |this| {
                         this.child(
-                            Button::new("flow-log-filter")
+                            Checkbox::new("flow-log-filter")
                                 .debug_selector(|| "flow-log-filter".into())
-                                .xsmall()
-                                .ghost()
-                                .selected(self.log_filtered)
+                                .checked(self.log_filtered)
                                 .label("Selected block only")
-                                .tooltip("Show only the entries of the selected block")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.log_filtered = !this.log_filtered;
+                                .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                                    this.log_filtered = *checked;
                                     cx.notify();
                                 })),
                         )
@@ -170,10 +178,13 @@ impl FlowEditor {
             .id(("flow-log-entry", index))
             .debug_selector(move || format!("flow-log-entry-{index}"))
             .w_full()
-            .h(rems(1.75))
+            .h(rems(2.))
+            .border_b_1()
+            .border_color(theme.border.opacity(0.55))
             .px_3()
             .gap_3()
-            .text_xs()
+            .text_sm()
+            .line_height(rems(1.25))
             .hover(|this| this.bg(theme.muted.opacity(0.5)))
             .child(
                 div()
@@ -186,7 +197,7 @@ impl FlowEditor {
             .child(
                 h_flex()
                     .flex_none()
-                    .w(rems(11.))
+                    .w(rems(9.))
                     .gap_1()
                     .child(
                         div()
@@ -212,18 +223,24 @@ impl FlowEditor {
                     .child(entry.text.clone()),
             )
             .when(!block.is_empty(), |this| {
-                this.cursor_pointer()
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        if this.flow.block(&block).is_some() {
-                            this.set_selection(vec![block.clone()], window, cx);
-                            this.reveal(&block, cx);
-                            match &run {
-                                Some(Ok(run)) => this.show_run(&block, run.clone(), at, window, cx),
-                                Some(Err(())) => this.show_released(&block, at, cx),
-                                None => {}
-                            }
+                this.child(
+                    Icon::new(IconName::ChevronRight)
+                        .size_3p5()
+                        .flex_none()
+                        .text_color(theme.muted_foreground),
+                )
+                .cursor_pointer()
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if this.flow.block(&block).is_some() {
+                        this.set_selection(vec![block.clone()], window, cx);
+                        this.reveal(&block, cx);
+                        match &run {
+                            Some(Ok(run)) => this.show_run(&block, run.clone(), at, window, cx),
+                            Some(Err(())) => this.show_released(&block, at, cx),
+                            None => {}
                         }
-                    }))
+                    }
+                }))
             })
             .into_any_element()
     }
