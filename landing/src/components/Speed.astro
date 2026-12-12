@@ -1,0 +1,20 @@
+---
+import Icon from "./Icon.astro";
+const lanes = [{name: "Request Eagle", ms: 359}, {name: "Postman", ms: 4331}];
+---
+<section class="block speed" id="speed">
+  <div>
+    <span class="label">Startup benchmark</span>
+    <h2>Ready in 0.36 seconds.</h2>
+    <p>That’s how long Request Eagle took to answer the first keystroke on a MacBook Pro with an M5 Pro.</p>
+    <a class="text-link" href="https://github.com/gregor-tokarev/request-eagle/blob/main/docs/startup-benchmark.md">How we measured <Icon name="external" /></a>
+  </div>
+  <div class="chart">
+    {lanes.map(({name, ms}) => <div class="lane" data-ms={ms}>
+      <strong>{name}</strong><span>{(ms/1000).toFixed(2)} s</span>
+      <div class="track"><div style={{width: ms / lanes.at(-1).ms * 100 + "%"}}></div></div>
+    </div>)}
+    <small>Median of five launches. Request Eagle 0.1.28 and Postman 12.31.3 on macOS.</small>
+    <button class="text-link replay" hidden><Icon name="play" /> Replay in real time</button>
+  </div>
+</section>

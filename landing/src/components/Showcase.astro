@@ -1,0 +1,45 @@
+---
+import { getImage } from "astro:assets";
+import Icon from "./Icon.astro";
+import dark from "../assets/shots/hero-dark.webp";
+import light from "../assets/shots/hero-light.webp";
+import mocha from "../assets/shots/theme-catppuccin.webp";
+import forest from "../assets/shots/theme-everforest.webp";
+import flexoki from "../assets/shots/theme-flexoki.webp";
+import gruvbox from "../assets/shots/theme-gruvbox.webp";
+import solar from "../assets/shots/theme-solarized.webp";
+
+const captures = [
+  ["Ayu Dark", "#4dc1ff", dark],
+  ["Catppuccin Mocha", "#cba6f7", mocha],
+  ["Everforest Dark", "#a7c080", forest],
+  ["Gruvbox Dark", "#fe8019", gruvbox],
+  ["Solarized Light", "#e5cd7a", solar],
+  ["Flexoki Light", "#f7b5a7", flexoki],
+  ["Ayu Light", "#f8fafc", light],
+];
+const themes = await Promise.all(captures.map(async ([name, color, src]) => ({
+  name, color, shot: await getImage({src, format: "webp", widths: [720, 1440, 2160, 2400]}),
+})));
+const active = themes.at(-1);
+---
+<section class="showcase" id="themes" aria-label="Preview Request Eagle themes">
+  <button class="window" aria-label="Enlarge app screenshot" aria-haspopup="dialog">
+    <span class="lights" aria-hidden="true"></span>
+    <img width="2400" height="1500" loading="eager" fetchpriority="high" src={active.shot.src}
+      srcset={active.shot.srcSet.attribute} sizes="(min-width: 1200px) 1080px, 95vw"
+      alt={`Request Eagle in ${active.name}, showing a GET request and a 200 OK response.`} />
+    <span class="expand"><Icon name="expand" /></span>
+  </button>
+  <div class="picker" role="radiogroup" aria-label="Theme">
+    {themes.map(theme => <label title={theme.name}>
+      <input type="radio" name="theme" aria-label={theme.name} autocomplete="off" value={theme.name}
+        checked={theme === active} data-srcset={theme.shot.srcSet.attribute} style={{background:theme.color}} />
+    </label>)}
+    <output>{active.name}</output>
+  </div>
+  <dialog aria-label="Full size app screenshot">
+    <div class="pan"></div>
+    <button aria-label="Close screenshot"><Icon name="close" /></button>
+  </dialog>
+</section>
