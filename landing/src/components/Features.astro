@@ -1,0 +1,73 @@
+---
+import { Image } from "astro:assets";
+import Icon from "./Icon.astro";
+import overview from "../assets/shots/hero-dark.webp";
+import git from "../assets/shots/crop-git.webp";
+import scripts from "../assets/shots/crop-scripts.webp";
+import vim from "../assets/shots/crop-vim.webp";
+import agent from "../assets/shots/crop-agent.webp";
+
+const features = [
+  {
+    title: "Version requests in Git",
+    text: "Each request is a TOML file. Put your collection in the same repository as your code, then commit, pull and push from the Git panel.",
+    link: "Git guide", doc: "git", capture: git,
+    alt: "Git panel with two changed requests and one incoming commit.",
+  },
+  {
+    title: "Script and test responses",
+    text: "Run JavaScript before a request or after a response with the pm API. Check the status, validate a JSON schema or send the next request.",
+    link: "Scripting guide", doc: "scripting", capture: scripts,
+    alt: "Pre-request script and two passing tests next to the response.",
+  },
+  {
+    title: "Work from the keyboard",
+    text: "Rebind shortcuts and use Vim motions in the body and script editors. Type {{ to complete a variable or generate a fresh value.",
+    capture: vim, alt: "JSON request body in Vim Normal mode.",
+  },
+  {
+    title: "Bring your coding agent",
+    text: "Quote a response or mention a saved request with @. Claude Code, Codex or OpenCode can read your code and update the request beside it.",
+    link: "Agent guide", doc: "agent", capture: agent,
+    alt: "An agent explains the change it made to a saved request.",
+  },
+  {
+    title: "Run requests from the CLI",
+    text: "Use the same collections in a terminal or with an agent. The optional CLI describes its schema, accepts JSON and runs with the app closed.",
+    link: "CLI guide", doc: "cli",
+  },
+];
+
+const command = `$ request-eagle-cli schema
+
+$ request-eagle-cli call \\
+  '{"command":"requests.list","query":"health"}'
+
+$ request-eagle-cli call \\
+  '{"command":"requests.run",
+    "path":"/absolute/path/Health.toml",
+    "timeout_ms":10000}'`;
+---
+<section class="block features" id="features">
+  <div>
+    <span class="label">Features</span>
+    <h2>From request to response.</h2>
+    <p>Import Postman collections, OpenAPI specs or cURL commands. Work with HTTP, gRPC and WebSocket in one native Rust app.</p>
+  </div>
+  <div class="topics">
+    {features.map(({title,text,link,doc,capture,alt}, index) =>
+      <details name="feature" open={index === 0} id={doc}>
+        <summary>{title}</summary>
+        <p>{text}</p>
+        {doc && <a class="text-link" href={`https://github.com/gregor-tokarev/request-eagle/blob/main/docs/${doc}.md`}>{link} <Icon name="external" /></a>}
+        <div class="example">
+          {capture ? <Image src={capture} alt={alt} widths={[480, 720, 1080]} sizes="(max-width: 800px) 90vw, 540px" />
+          : <pre>{command}</pre>}
+        </div>
+      </details>
+    )}
+    <div class="example overview">
+      <Image src={overview} alt="Flight API requests and a JSON response in Request Eagle." width={960} />
+    </div>
+  </div>
+</section>

@@ -1,0 +1,50 @@
+---
+import Icon from "./Icon.astro";
+const examples = [
+  {path: "/v1/flights/204", body: {callsign: "EAGLE-204", origin: "SFO", destination: "JFK", status: "airborne", altitude_ft: 36000}},
+  {path: "/v1/airports/SFO", body: {code: "SFO", city: "San Francisco", country: "US", runways: 4}},
+  {path: "/v1/flights/999", body: {error: "Flight not found", callsign: "EAGLE-999"}},
+];
+---
+<section class="sample" aria-label="Interactive request example">
+  <div class="sample-title"><span>flight-api</span> Local simulation</div>
+  <form>
+    <strong>GET</strong>
+    <select aria-label="Example endpoint">
+      {examples.map(({path}) => <option>{path}</option>)}
+    </select>
+    <button>Send <Icon name="arrow" /></button>
+  </form>
+  <div class="response" aria-live="polite">
+    <div>Response <strong>200 OK</strong></div>
+    <pre hidden>Press Send to run this request.</pre>
+    {examples.map(({body}, index) => (
+      <pre hidden={index !== 0} data-status={body.error ? "404 Not Found" : "200 OK"}>{"{\n"}{Object.entries(body).map(([key, value], line, fields) =>
+        <>{"  "}<b>"{key}"</b>: <code>{JSON.stringify(value)}</code>{line + 1 < fields.length ? ",\n" : "\n"}</>
+      )}{"}"}</pre>
+    ))}
+  </div>
+</section>
+<script>
+  const form = document.querySelector(".sample form");
+  const select = form.querySelector("select");
+  const status = document.querySelector(".response strong");
+  const responses = document.querySelectorAll(".response pre");
+  function show(index) {
+    responses.forEach((response, i) => response.hidden = i !== index);
+    const response = responses[index];
+    status.textContent = response.dataset.status ?? "";
+    status.classList.toggle("error", status.textContent.startsWith("4"));
+    return response;
+  }
+  select.addEventListener("change", () => {
+    show(0);
+  });
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const body = show(select.selectedIndex + 1);
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      body.animate([{opacity: 0}, {opacity: 1}], 350);
+    }
+  });
+</script>

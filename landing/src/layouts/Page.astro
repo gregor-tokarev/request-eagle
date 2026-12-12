@@ -5,12 +5,11 @@ import archivo from "../assets/fonts/archivo.woff2?url";
 import archivoItalic from "../assets/fonts/archivo-italic.woff2?url";
 import icon from "../assets/icon.png";
 
-// `home` marks the landing itself, whose navigation scrolls within the page.
-const { title, description, socialTitle = title, socialDescription = description, home = false, download = true } = Astro.props;
+// The landing page supplies its own header and footer.
+const { title, description, socialTitle = title, socialDescription = description, home = false, download = true, themeColor = "#060912" } = Astro.props;
 
 const address = new URL(Astro.url.pathname, Astro.site);
 const preview = new URL("/assets/social-preview.png", Astro.site);
-const landing = home ? "" : "/";
 ---
 
 <!doctype html>
@@ -27,10 +26,10 @@ const landing = home ? "" : "/";
 <meta property="og:description" content={socialDescription}>
 <meta property="og:image" content={preview}>
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#060912">
+<meta name="theme-color" content={themeColor}>
 <link rel="icon" href="/assets/favicon.png">
 <link rel="preload" href={archivo} as="font" type="font/woff2" crossorigin>
-<link rel="preload" href={archivoItalic} as="font" type="font/woff2" crossorigin>
+{!home && <link rel="preload" href={archivoItalic} as="font" type="font/woff2" crossorigin />}
 
 <!-- Umami counts visits to the live site only, so previews and local builds stay out of the figures. -->
 <script
@@ -45,28 +44,28 @@ const landing = home ? "" : "/";
 
 <body>
 
-<header class="nav" data-nav>
+{!home && <header class="nav" data-nav>
   <div class="wrap">
-    <a class="brand" href={home ? "#top" : "/"}>
+    <a class="brand" href="/">
       <Image src={icon} width={34} height={34} densities={[1, 2, 3]} loading="eager" alt="" />
       Request Eagle
     </a>
 
     <nav aria-label="Sections">
-      <a href={`${landing}#speed`}>Speed</a>
-      <a href={`${landing}#features`}>Features</a>
-      <a href={`${landing}#themes`}>Themes</a>
+      <a href="/#speed">Speed</a>
+      <a href="/#features">Features</a>
+      <a href="/#themes">Themes</a>
       <a href="/compare/">Compare</a>
       <a href="https://github.com/gregor-tokarev/request-eagle">GitHub</a>
     </nav>
 
     {download && <a class="button button--small" href="/downloads/"><span>Download</span></a>}
   </div>
-</header>
+</header>}
 
 <slot />
 
-<footer class="footer">
+{!home && <footer class="footer">
   <div class="wrap">
     <div class="footer__mark display" aria-hidden="true">Request Eagle</div>
 
@@ -82,7 +81,7 @@ const landing = home ? "" : "/";
       </nav>
     </div>
   </div>
-</footer>
+</footer>}
 
 </body>
 </html>
