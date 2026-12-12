@@ -169,7 +169,7 @@ pub(crate) fn with_snippet<D: SnippetDraft>(
             .child(
                 div()
                     .flex_none()
-                    .w(rems(24.))
+                    .w(rems(28.))
                     .max_w(relative(0.4))
                     .h_full()
                     .border_l_1()

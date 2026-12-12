@@ -1188,9 +1188,9 @@ fn paint_wire_end(center: Point<Pixels>, scale: f32, color: Hsla, fill: Hsla, wi
 /// Lays out and paints its child with another interface font size, which
 /// scales everything the child measures in rems. The canvas zooms its blocks
 /// this way, so their text and controls stay sharp at every zoom.
-struct Zoom {
-    rem_size: Pixels,
-    child: AnyElement,
+pub(super) struct Zoom {
+    pub(super) rem_size: Pixels,
+    pub(super) child: AnyElement,
 }
 
 impl Element for Zoom {

@@ -462,33 +462,34 @@ impl ResponseView {
     }
 
     fn empty_state(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let (media, title, description): (AnyElement, SharedString, Option<AnyElement>) =
-            match &self.state {
-                ResponseState::Failed {
-                    summary,
-                    details_open,
-                    details_copied,
-                } => return self.failure_state(summary, *details_open, *details_copied, cx),
-                ResponseState::Waiting => (
-                    ui::spinning_loader("response-loading").into_any_element(),
-                    "Sending request…".into(),
-                    None,
+        match &self.state {
+            ResponseState::Failed {
+                summary,
+                details_open,
+                details_copied,
+            } => {
+                return self.failure_state(summary, *details_open, *details_copied, cx);
+            }
+            ResponseState::Waiting => ui::empty_state(
+                ui::spinning_loader("response-loading"),
+                "Sending request…",
+                None,
+            ),
+            ResponseState::Empty(title) => ui::empty_with_media(
+                empty::EmptyMedia::new().mb_1().child(
+                    svg()
+                        .path("icons/request-flight.svg")
+                        .w(rems(10.5))
+                        .h(rems(4.75))
+                        .text_color(cx.theme().primary),
                 ),
-                ResponseState::Empty(title) => (
-                    Icon::default()
-                        .path("icons/send-horizontal.svg")
-                        .text_color(cx.theme().primary)
-                        .into_any_element(),
-                    title.clone(),
-                    ui::shortcut_description(&SendRequest, "to send", window),
-                ),
-                // Its sections show a response, and failures return above.
-                ResponseState::Received { .. } => return div().into_any_element(),
-            };
-
-        ui::empty_state(media, title, description)
-            .debug_selector(|| "response-empty".into())
-            .into_any_element()
+                title.clone(),
+                ui::shortcut_description(&SendRequest, "to send", window),
+            ),
+            ResponseState::Received { .. } => return div().into_any_element(),
+        }
+        .debug_selector(|| "response-empty".into())
+        .into_any_element()
     }
 }
 

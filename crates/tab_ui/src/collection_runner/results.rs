@@ -850,7 +850,7 @@ fn result_line(
 fn summary_band(run: &Run, cx: &App) -> impl IntoElement + use<> {
     fn cell(label: &'static str, min_width: f32, value: impl IntoElement, muted: Hsla) -> Div {
         v_flex()
-            .flex_none()
+            .flex_grow(1.)
             .min_w(rems(min_width))
             .gap_0p5()
             .child(div().text_xs().text_color(muted).child(label))
@@ -899,8 +899,13 @@ fn summary_band(run: &Run, cx: &App) -> impl IntoElement + use<> {
                     .child(format!("{} failed", count_label(totals.failed))),
             )
     };
-    let errors = div()
-        .when(totals.errors > 0, |errors| errors.text_color(theme.danger))
+    let errors = h_flex()
+        .gap_1()
+        .when(totals.errors > 0, |errors| {
+            errors
+                .text_color(theme.danger)
+                .child(Icon::default().path("icons/circle-alert.svg").size_4())
+        })
         .child(count_label(totals.errors));
     let average = totals
         .average()

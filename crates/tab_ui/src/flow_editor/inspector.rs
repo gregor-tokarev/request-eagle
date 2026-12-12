@@ -688,8 +688,8 @@ impl FlowEditor {
             .bg(theme.background)
             .overflow_y_scroll()
             .track_scroll(&self.inspector_scroll)
-            .p_3()
-            .gap_3();
+            .p_4()
+            .gap_4();
 
         if let Some(connection) = &self.selected_connection {
             return Some(self.render_connection_inspector(panel, connection, cx));

@@ -2208,17 +2208,33 @@ impl MainView {
                     tabs.push(element);
                 };
 
-                let mut x = arrow;
                 let mut end = first;
+                let mut used = px(0.);
                 for (index, tab) in this.tabs.iter().enumerate().skip(first) {
                     let size = tab_width(tab).min(available);
-                    if overflow && index > first && x + size > width - arrow {
+                    if overflow && index > first && used + size > available {
                         break;
                     }
+                    used += size + gap;
+                    end = index + 1;
+                }
+
+                // Share a partial tab's space between the visible tabs. Keep
+                // widths bounded so a lone short title never fills the strip.
+                let extra = if overflow {
+                    ((available - used + gap) / (end - first) as f32)
+                        .floor()
+                        .min(rem * 2.)
+                } else {
+                    px(0.)
+                };
+                let mut x = arrow;
+                for index in first..end {
+                    let tab = &this.tabs[index];
+                    let size = (tab_width(tab) + extra).min(available);
                     let tab = this.tab(index, tab, scale < 1., cx).w(size).h(tab_height);
                     place(tab.into_any_element(), x, size, cx);
                     x += size + gap;
-                    end = index + 1;
                 }
                 if overflow {
                     for (id, icon, label, x, target) in [
@@ -2233,7 +2249,7 @@ impl MainView {
                             "later-tabs",
                             IconName::ChevronRight,
                             "Show later tabs",
-                            width - arrow,
+                            (x - gap).min(width - arrow),
                             (end < count).then_some(end),
                         ),
                     ] {

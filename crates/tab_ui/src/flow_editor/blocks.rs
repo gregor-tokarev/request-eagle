@@ -469,6 +469,18 @@ impl FlowEditor {
     ) -> impl IntoElement {
         let theme = cx.theme();
         let block_type = block.kind.block_type();
+        // Keep the method and status in the same coordinate space as the title.
+        let badge = |child: AnyElement| {
+            if self.viewport.zoom < PREVIEW_ZOOM {
+                super::canvas::Zoom {
+                    rem_size: self.rem,
+                    child,
+                }
+                .into_any_element()
+            } else {
+                child
+            }
+        };
         let custom = block
             .title
             .as_deref()
@@ -477,7 +489,7 @@ impl FlowEditor {
         h_flex()
             .flex_none()
             .h(units(HEADER))
-            .bg(color(block_type, cx).opacity(0.09))
+            .bg(color(block_type, cx).opacity(if theme.mode.is_dark() { 0.09 } else { 0.14 }))
             .rounded_t(theme.radius_tokens().md)
             .px(units(12.))
             .gap(units(8.))
@@ -491,7 +503,11 @@ impl FlowEditor {
                     .text_color(color(block_type, cx)),
             )
             .when_some(layout.request.as_ref(), |this, request| {
-                this.child(div().flex_none().child(method_label(request.method, cx)))
+                this.child(
+                    div()
+                        .flex_none()
+                        .child(badge(method_label(request.method, cx))),
+                )
             })
             .child(
                 div()
@@ -520,7 +536,11 @@ impl FlowEditor {
                 },
             )
             .child(div().flex_1())
-            .children(status.and_then(|status| status_badge(block, status, cx)))
+            .children(
+                status
+                    .and_then(|status| status_badge(block, status, cx))
+                    .map(badge),
+            )
     }
 
     /// What a block shows below its ports: a summary of its settings, a
