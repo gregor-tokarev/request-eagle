@@ -57,6 +57,7 @@ pub(crate) fn convert(directory: &Path) -> Result<CollectionImport, ImportError>
             items,
         },
         skipped,
+        needs_base_url: false,
     })
 }
 

@@ -29,6 +29,8 @@ pub enum CollectionPanelEvent {
     Open(PathBuf),
     /// Open the Collection Runner for the collection's or folder's requests.
     Run(PathBuf),
+    /// Export the saved collection at the path as Postman JSON.
+    ExportPostman(PathBuf),
     /// A request imported without saving it, such as a pasted cURL command.
     OpenUnsavedRequest(HttpRequest),
     /// Imported environments were added to the environments directory.

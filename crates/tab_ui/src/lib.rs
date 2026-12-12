@@ -22,6 +22,7 @@ mod environments;
 mod flow_editor;
 mod grpc_draft;
 mod grpc_response;
+mod postman_export;
 mod request_draft;
 mod request_sent;
 mod request_settings;
@@ -55,6 +56,7 @@ pub use flow_editor::{
     ZoomOut, ZoomToFit,
 };
 pub use grpc_draft::GrpcDraft;
+pub use postman_export::export_postman_collection;
 pub use request_draft::RequestDraft;
 pub use request_sent::{RequestEnded, RequestSent};
 pub use response_view::status_color;

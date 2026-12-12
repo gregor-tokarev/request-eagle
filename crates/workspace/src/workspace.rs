@@ -229,6 +229,9 @@ impl Workspace {
                         view.open_runner(path, cx);
                     });
                 }
+                CollectionPanelEvent::ExportPostman(path) => {
+                    tab_ui::export_postman_collection(&this.collections, path, window, cx);
+                }
                 CollectionPanelEvent::OpenUnsavedRequest(request) => {
                     this.update_tabs(window, cx, |view, cx| {
                         view.open_unsaved_request(request.clone(), cx)

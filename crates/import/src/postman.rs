@@ -31,6 +31,7 @@ pub(crate) fn convert(document: &Value) -> Result<CollectionImport, ImportError>
             items: items(document, &inherited, &mut skipped),
         },
         skipped,
+        needs_base_url: false,
     })
 }
 

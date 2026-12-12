@@ -99,6 +99,7 @@ const RETAINED_COMMAND_LIMIT: usize = 16 * 1024;
 /// What to import.
 enum Source {
     Text(String),
+    OpenApiUrl(String),
     /// Files and folders. A Postman workspace folder stands for each of its
     /// collections and environments.
     Paths(Vec<PathBuf>),
@@ -113,6 +114,7 @@ struct Outcome {
     /// Requests left out because Request Eagle cannot send their protocol or
     /// HTTP method, each with the name of its collection.
     skipped: Vec<(String, String)>,
+    warnings: Vec<String>,
     /// Why each file or folder could not be imported.
     failed: Vec<String>,
 }
@@ -122,6 +124,7 @@ struct Outcome {
 struct Summary {
     heading: String,
     skipped: Vec<String>,
+    warnings: Vec<String>,
     failed: Vec<String>,
 }
 
@@ -146,13 +149,12 @@ impl ImportDialog {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        // Pasting imports at once. Typed text imports with Enter, and
-        // Shift-Enter starts a new line.
+        // Pasted documents and cURL import at once. URLs wait for submission.
         let text = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(1, 8)
                 .submit_on_enter(true)
-                .placeholder("Paste cURL or raw text")
+                .placeholder("Paste an OpenAPI URL, cURL, or document text")
         });
 
         // The import button is enabled only while there is text to import.
@@ -177,13 +179,32 @@ impl ImportDialog {
     /// Imports the text in the field, as Enter and the import button do.
     fn import_typed_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let source = self.text.read(cx).value().to_string();
-        self.import_text(source, window, cx);
+        if looks_like_url(&source) {
+            self.import(Source::OpenApiUrl(source.trim().to_owned()), window, cx);
+        } else {
+            self.import_text(source, window, cx);
+        }
+    }
+
+    fn paste(&mut self, source: String, window: &mut Window, cx: &mut Context<Self>) {
+        if self.importing {
+            return;
+        }
+        if looks_like_url(&source) {
+            self.text.update(cx, |field, cx| {
+                field.set_value(source.trim().to_owned(), window, cx);
+            });
+            self.error = None;
+            cx.notify();
+        } else {
+            self.import_text(source, window, cx);
+        }
     }
 
     /// Opens a cURL command as a new request, or imports a collection or
     /// environment written as text.
     fn import_text(&mut self, source: String, window: &mut Window, cx: &mut Context<Self>) {
-        if source.trim().is_empty() {
+        if self.importing || source.trim().is_empty() {
             return;
         }
 
@@ -217,10 +238,10 @@ impl ImportDialog {
         }
     }
 
-    fn choose_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn choose_paths(&mut self, directories: bool, window: &mut Window, cx: &mut Context<Self>) {
         let paths = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: true,
+            files: !directories,
+            directories,
             multiple: true,
             prompt: Some("Import".into()),
         });
@@ -266,6 +287,12 @@ impl ImportDialog {
         let outcome = cx.background_executor().spawn(async move {
             let reads: Vec<_> = match source {
                 Source::Text(text) => vec![(None, read_text(&text))],
+                Source::OpenApiUrl(url) => {
+                    vec![(
+                        None,
+                        import::fetch_openapi(&url).await.map(Import::Collection),
+                    )]
+                }
                 Source::Paths(paths) => paths
                     .iter()
                     .flat_map(|path| import::sources(path))
@@ -311,6 +338,7 @@ impl ImportDialog {
             collections,
             environments,
             skipped,
+            warnings,
             mut failed,
         } = outcome;
 
@@ -343,7 +371,7 @@ impl ImportDialog {
             panel.focus.clone()
         });
 
-        if skipped.is_empty() && failed.is_empty() {
+        if skipped.is_empty() && failed.is_empty() && warnings.is_empty() {
             window.close_dialog(cx);
             window.focus(&focus, cx);
         } else {
@@ -362,6 +390,7 @@ impl ImportDialog {
             self.summary = Some(Summary {
                 heading: summary_heading(&names, &environments),
                 skipped,
+                warnings,
                 failed,
             });
         }
@@ -400,6 +429,13 @@ impl ImportDialog {
             .gap_3()
             .text_sm()
             .child(summary.heading.clone());
+        let body = body.children(
+            summary
+                .warnings
+                .iter()
+                .cloned()
+                .map(|warning| div().child(warning)),
+        );
         let body = section(body, &skipped, "import-skipped", &summary.skipped);
         let body = section(body, "Could not import:", "import-failed", &summary.failed);
 
@@ -413,6 +449,17 @@ impl ImportDialog {
             ),
         )
     }
+}
+
+fn looks_like_url(source: &str) -> bool {
+    let source = source.trim();
+    source.split_once("://").is_some_and(|(scheme, _)| {
+        scheme.starts_with(|c: char| c.is_ascii_alphabetic())
+            && scheme
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+            && !source.contains(char::is_whitespace)
+    })
 }
 
 fn summary_heading(collections: &[String], environments: &[String]) -> String {
@@ -461,6 +508,12 @@ fn save(
                 .map_err(|error| format!("Could not import the collection: {error}"))?;
 
             let name = directory_name(&collection.path);
+            if import.needs_base_url {
+                outcome.warnings.push(format!(
+                    "“{name}” needs a full server URL. Open the collection’s Variables and set \
+                     base_url to the API server address, for example https://api.example.com/v1."
+                ));
+            }
             outcome
                 .skipped
                 .extend(import.skipped.into_iter().map(|req| (name.clone(), req)));
@@ -494,23 +547,24 @@ impl Render for ImportDialog {
             };
             Kbd::binding_for_action(&action, Some("Input"), window)
         };
-        let has_text = !self.text.read(cx).value().trim().is_empty();
+        let text = self.text.read(cx).value();
+        let has_text = !text.trim().is_empty();
+        let is_url = looks_like_url(&text);
 
         let text_section = v_flex()
             .gap_2()
             .child(
                 div().debug_selector(|| "import-text".into()).child(
                     Textarea::new(&self.text)
-                        .aria_label("cURL command or raw text to import")
+                        .aria_label("OpenAPI URL, cURL command, or document text to import")
                         .disabled(self.importing)
-                        // The pasted text replaces the field and is imported at once.
                         .on_paste(move |clipboard, window, cx| {
                             let Some(source) = clipboard.text() else {
                                 return false;
                             };
 
                             paste_target
-                                .update(cx, |this, cx| this.import_text(source, window, cx))
+                                .update(cx, |this, cx| this.paste(source, window, cx))
                                 .is_ok()
                         }),
                 ),
@@ -540,7 +594,7 @@ impl Render for ImportDialog {
                             .debug_selector(|| "import-typed-text".into())
                             .ml_auto()
                             .primary()
-                            .label("Import text")
+                            .label(if is_url { "Import URL" } else { "Import text" })
                             .disabled(self.importing || !has_text)
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.import_typed_text(window, cx)
@@ -568,9 +622,15 @@ impl Render for ImportDialog {
             .link()
             // Colored like a link, it needs no underline.
             .text_decoration_0()
-            .label("files or folders")
+            .label("files")
             .disabled(self.importing)
-            .on_click(cx.listener(|this, _, window, cx| this.choose_file(window, cx)));
+            .on_click(cx.listener(|this, _, window, cx| this.choose_paths(false, window, cx)));
+        let choose_folder = Button::new("choose-import-folder")
+            .link()
+            .text_decoration_0()
+            .label("folders")
+            .disabled(self.importing)
+            .on_click(cx.listener(|this, _, window, cx| this.choose_paths(true, window, cx)));
 
         let drop_zone = v_flex()
             .id("import-drop-zone")
@@ -606,7 +666,9 @@ impl Render for ImportDialog {
                                 .gap_1()
                                 .text_color(muted)
                                 .child("Or select")
-                                .child(choose_button),
+                                .child(choose_button)
+                                .child("or")
+                                .child(choose_folder),
                         ),
                 ),
             )

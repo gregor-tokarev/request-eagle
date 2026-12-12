@@ -82,8 +82,10 @@ impl CollectionRunner {
             cx,
             move || serde_json::to_vec_pretty(&report).map_err(Into::into),
             |this, saved, cx| {
-                this.exported = Some(saved);
-                cx.notify();
+                if let Some(saved) = saved.transpose() {
+                    this.exported = Some(saved);
+                    cx.notify();
+                }
             },
         )
         .detach();

@@ -6,6 +6,7 @@
 mod curl;
 mod document;
 mod openapi;
+mod openapi_url;
 mod postman;
 mod postman_environment;
 mod postman_v3;
@@ -25,4 +26,5 @@ mod postman_v3_tests;
 
 pub use curl::{CurlError, is_curl, parse_curl};
 pub use document::{CollectionImport, Import, ImportError, parse, read, sources};
+pub use openapi_url::fetch_openapi;
 pub use postman_environment::ImportedEnvironment;

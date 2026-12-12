@@ -24,7 +24,9 @@ impl ResponseView {
             move || Ok(body),
             move |this, saved, cx| {
                 // Report a save next to the response it saved, not a later one.
-                if this.responses == response {
+                if this.responses == response
+                    && let Some(saved) = saved.transpose()
+                {
                     this.saved = Some(saved);
                     cx.notify();
                 }
