@@ -2393,18 +2393,19 @@ impl MainView {
             .text_color(theme.tab_foreground)
             .when(selected, |this| {
                 this.bg(theme.primary.opacity(0.11))
-                    .child(
+                    // Paint over the title bar's bottom border, outside the tab strip's clip.
+                    .child(deferred(
                         div()
                             .absolute()
-                            .top_0()
+                            .top(-px(1.))
                             .left_0()
                             .right_0()
                             .h_0p5()
                             .bg(theme.primary),
-                    )
+                    ))
                     .text_color(theme.tab_active_foreground)
             })
-            .when(!selected, |this| {
+            .when(!selected && self.selected != Some(index + 1), |this| {
                 this.child(
                     div()
                         .absolute()
