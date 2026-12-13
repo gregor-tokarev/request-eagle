@@ -2308,11 +2308,21 @@ impl MainView {
                 }),
             )
         } else {
+            let full_title = tab.title.clone();
+            let text = StyledText::new(full_title.clone());
+            let layout = text.layout().clone();
             div()
                 .flex_1()
                 .min_w_0()
+                // Leave room for descenders inside the title's clipping bounds.
+                .line_height(rems(1.25))
                 .truncate()
-                .child(tab.title.clone())
+                .child(InteractiveText::new(("tab-title", id), text).tooltip(
+                    move |_, window, cx| {
+                        (layout.text() != full_title.as_ref())
+                            .then(|| Tooltip::new(full_title.clone()).build(window, cx))
+                    },
+                ))
                 .into_any_element()
         };
 
@@ -2372,7 +2382,6 @@ impl MainView {
                     .child(close_button),
             );
 
-        let full_title = tab.title.clone();
         Tab::new(("page-tab", id))
             .debug_selector(move || format!("page-tab-{id}"))
             .group("page-tab")
@@ -2383,7 +2392,6 @@ impl MainView {
                 tab.title.clone()
             })
             .set_position(index + 1, self.tabs.len())
-            .tooltip(move |window, cx| Tooltip::new(full_title.clone()).build(window, cx))
             .flex_none()
             .px_1p5()
             .gap_1()
