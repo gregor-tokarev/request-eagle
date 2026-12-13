@@ -179,7 +179,11 @@ pub(crate) fn draft_address(
 /// unsaved request shows the name given in its tab.
 fn request_header(protocol: &'static str, storage: &Storage, cx: &App) -> impl IntoElement + use<> {
     let location = storage.location();
-    let name = storage.name().unwrap_or_else(|| "Untitled Request".into());
+    let name = storage.name().unwrap_or_else(|| match protocol {
+        "WS" => "WebSocket request".into(),
+        "gRPC" => "gRPC request".into(),
+        _ => "HTTP request".into(),
+    });
     let chevron = || {
         Icon::new(IconName::ChevronRight)
             .size_3()
@@ -199,7 +203,7 @@ fn request_header(protocol: &'static str, storage: &Storage, cx: &App) -> impl I
                 .items_center()
                 .justify_center()
                 .rounded(cx.theme().radius_tokens().md)
-                .bg(cx.theme().secondary)
+                .bg(method_color(protocol, cx).opacity(0.12))
                 .child(protocol_icon(protocol, cx).size_4()),
         )
         .child(
@@ -394,14 +398,16 @@ impl RequestDraft {
             .child(
                 Button::new("send-request")
                     .debug_selector(|| "send-request".into())
-                    .primary()
+                    .when(!sending, |button| button.primary())
                     .min_w_20()
                     .flex_none()
                     .label(label)
                     .accessibility_label(accessibility_label)
                     .disabled(stopping)
                     .when(!sending, |button| {
-                        button.tooltip_with_action("Send request", &SendRequest, Some("Workspace"))
+                        button
+                            .icon(Icon::default().path("icons/send-horizontal.svg").size_4())
+                            .tooltip_with_action("Send request", &SendRequest, Some("Workspace"))
                     })
                     .on_click(cx.listener(|this, _, window, cx| match &this.exchange {
                         Exchange::Idle => this.send(window, cx),

@@ -758,6 +758,7 @@ impl MessageLog {
             (
                 Icon::default()
                     .path("icons/arrow-up-down.svg")
+                    .text_color(cx.theme().primary)
                     .into_any_element(),
                 title,
                 description,

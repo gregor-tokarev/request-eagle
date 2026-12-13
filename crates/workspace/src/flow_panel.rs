@@ -411,7 +411,7 @@ impl FlowPanel {
         })
     }
 
-    fn row(&self, index: usize, cx: &mut Context<Self>) -> AnyElement {
+    fn row(&self, index: usize, focused: bool, cx: &mut Context<Self>) -> AnyElement {
         let saved = &self.library.flows()[index];
         let path = saved.path.clone();
         let name: SharedString = saved.name.clone().into();
@@ -432,7 +432,7 @@ impl FlowPanel {
         }
 
         let menu = self.row_menu(path.clone(), cx);
-        let selected = self.selected.as_ref() == Some(&path);
+        let selected = focused && self.selected.as_ref() == Some(&path);
         let menu_open = self.menu_row.as_ref() == Some(&path);
         let rename = self.rename.as_ref().filter(|rename| rename.target == path);
         let menu_view = cx.entity().downgrade();
@@ -566,20 +566,16 @@ impl Render for FlowPanel {
                     .track_focus(&self.focus)
                     .on_key_down(cx.listener(Self::on_key_down))
                     .child(if count == 0 {
-                        empty_state(
-                            "No flows yet",
-                            "Create one to chain requests on a canvas, without writing a \
-                             script.",
-                            cx,
-                        )
-                        .into_any_element()
+                        empty_state("Chain requests together", "Connect steps on a canvas.", cx)
+                            .into_any_element()
                     } else {
                         // Only the rows in view are built, however many flows there are.
                         uniform_list(
                             "flows-scroll",
                             count,
-                            cx.processor(|this, range: std::ops::Range<usize>, _, cx| {
-                                range.map(|index| this.row(index, cx)).collect()
+                            cx.processor(|this, range: std::ops::Range<usize>, window, cx| {
+                                let focused = this.contains_focus(window, cx);
+                                range.map(|index| this.row(index, focused, cx)).collect()
                             }),
                         )
                         .size_full()
@@ -587,7 +583,8 @@ impl Render for FlowPanel {
                         .into_any_element()
                     })
                     .when(count > 0, |this| {
-                        this.child(Scrollbar::vertical(&self.scroll))
+                        this.child(request_eagle_theme::list_fade(&self.scroll))
+                            .child(Scrollbar::vertical(&self.scroll))
                     }),
             )
     }

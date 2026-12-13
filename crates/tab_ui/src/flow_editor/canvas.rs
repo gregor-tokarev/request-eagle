@@ -702,8 +702,21 @@ impl FlowEditor {
                         move |bounds, window, cx| {
                             let _ = entity.update(cx, |this, _| {
                                 let mut redraw = this.view.size != bounds.size;
+                                // Keep a fitted graph in view when the log or
+                                // inspector opens, preserving manual zoom and pan.
+                                let refit = redraw
+                                    && this.drag.is_none()
+                                    && geometry::union(this.layouts.values().map(|l| l.bounds))
+                                        .is_some_and(|content| {
+                                            this.viewport
+                                                == geometry::Viewport::fit(
+                                                    content,
+                                                    this.view.size,
+                                                    this.rem,
+                                                )
+                                        });
                                 this.view = bounds;
-                                if !this.fitted && bounds.size.width > px(0.) {
+                                if (!this.fitted || refit) && bounds.size.width > px(0.) {
                                     this.fitted = true;
                                     this.fit_viewport();
                                     redraw = true;
@@ -856,7 +869,7 @@ impl FlowEditor {
                         .text_sm()
                         .text_color(theme.muted_foreground)
                         .child("This flow has no blocks")
-                        .child("Right-click the canvas or choose Block to add one"),
+                        .child("Right-click the canvas or choose Add block"),
                 )
             })
             .when_some(self.picker.as_ref(), |this, picker| {
@@ -905,14 +918,11 @@ impl FlowEditor {
                 .blocks
                 .get(&connection.from)
                 .is_some_and(|status| status.sent(&connection.output));
-            let (color, width) = if carried && connection.output == "fail" {
-                (theme.danger, 2.)
-            } else if carried {
-                (theme.success.opacity(0.5), 2.)
+            let path_color = if connection.output == "fail" {
+                theme.danger
             } else {
-                (theme.muted_foreground.opacity(0.55), 1.5)
+                theme.success
             };
-
             let selected = self.selected_connection.as_ref() == Some(connection);
             let touches = |block: &String| *block == connection.from || *block == connection.to;
             let highlighted = selected
@@ -921,11 +931,14 @@ impl FlowEditor {
                 || hovered_block.is_some_and(touches);
 
             if highlighted {
-                // Faint over the blocks, so text it crosses stays readable.
-                emphasized.push((curves.clone(), theme.ring.opacity(0.4), 1.5));
-                wires.push((curves, theme.ring, if selected { 3. } else { 2. }));
+                // Preserve the path a run took while inspecting either endpoint.
+                let highlight = if carried { path_color } else { theme.ring };
+                emphasized.push((curves.clone(), highlight.opacity(0.4), 1.5));
+                wires.push((curves, highlight, if selected { 3. } else { 2. }));
+            } else if carried {
+                wires.push((curves, path_color, 2.));
             } else {
-                wires.push((curves, color, width));
+                wires.push((curves, theme.muted_foreground.opacity(0.55), 1.5));
             }
         }
 
@@ -970,7 +983,7 @@ impl FlowEditor {
                     .small()
                     .ghost()
                     .icon(IconName::Plus)
-                    .label("Block")
+                    .label("Add block")
                     .tooltip_with_action("Add a block", &AddBlock, Some("FlowCanvas"))
                     .on_click(cx.listener(|this, _, window, cx| {
                         let center = this.view_center();
@@ -1175,9 +1188,9 @@ fn paint_wire_end(center: Point<Pixels>, scale: f32, color: Hsla, fill: Hsla, wi
 /// Lays out and paints its child with another interface font size, which
 /// scales everything the child measures in rems. The canvas zooms its blocks
 /// this way, so their text and controls stay sharp at every zoom.
-struct Zoom {
-    rem_size: Pixels,
-    child: AnyElement,
+pub(super) struct Zoom {
+    pub(super) rem_size: Pixels,
+    pub(super) child: AnyElement,
 }
 
 impl Element for Zoom {

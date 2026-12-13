@@ -244,10 +244,10 @@ impl FlowEditor {
     /// however small that is.
     fn picker_bounds(&self, picker: &Picker) -> Bounds<Pixels> {
         let margin = px(8.);
-        let width = rems(18.)
+        let width = rems(31.)
             .to_pixels(self.rem)
             .min(self.view.size.width - margin * 2.);
-        let height = rems(24.)
+        let height = rems(25.)
             .to_pixels(self.rem)
             .min(self.view.size.height - margin * 2.);
         let at = self.viewport.to_view(picker.position, self.rem);
@@ -312,58 +312,72 @@ impl FlowEditor {
                     .aria_label("Search blocks or requests"),
             )
             .child(
-                v_flex()
-                    .id("flow-block-picker-items")
+                div()
+                    .relative()
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scroll()
-                    .track_scroll(&picker.scroll)
-                    .when(items.is_empty(), |this| {
-                        this.child(
-                            div()
-                                .p_2()
-                                .text_sm()
-                                .text_color(theme.muted_foreground)
-                                .child("No blocks or requests match"),
-                        )
-                    })
-                    .children(items.into_iter().enumerate().map(|(index, item)| {
-                        let cat = item.category();
-                        let heading = (last_category != Some(cat)).then(|| {
-                            last_category = Some(cat);
-                            div()
-                                .px_2()
-                                .pt_2()
-                                .pb_1()
-                                .text_xs()
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(theme.muted_foreground)
-                                .child(CATEGORIES[cat])
-                        });
-                        let highlighted = index == picker.highlighted;
-                        let row = match &item {
-                            PickerItem::Block(block_type) => option_row(
-                                "flow-picker-item",
-                                index,
-                                highlighted,
-                                Icon::default()
-                                    .path(icon(*block_type))
-                                    .size_4()
-                                    .text_color(color(*block_type, cx)),
-                                block_type.name(),
-                                block_type.description(),
-                                cx,
-                            ),
-                            PickerItem::Request(request) => {
-                                request_row("flow-picker-item", index, highlighted, request, cx)
-                            }
-                        }
-                        .on_click(cx.listener(
-                            move |this, _, window, cx| this.pick(item.clone(), window, cx),
-                        ));
+                    .child(
+                        v_flex()
+                            .id("flow-block-picker-items")
+                            .size_full()
+                            .pr_2()
+                            .overflow_y_scroll()
+                            .track_scroll(&picker.scroll)
+                            .when(items.is_empty(), |this| {
+                                this.child(
+                                    div()
+                                        .p_2()
+                                        .text_sm()
+                                        .text_color(theme.muted_foreground)
+                                        .child("No blocks or requests match"),
+                                )
+                            })
+                            .children(items.into_iter().enumerate().map(|(index, item)| {
+                                let cat = item.category();
+                                let heading = (last_category != Some(cat)).then(|| {
+                                    last_category = Some(cat);
+                                    div()
+                                        .px_2()
+                                        .pt_2()
+                                        .pb_1()
+                                        .text_xs()
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(theme.muted_foreground)
+                                        .child(CATEGORIES[cat])
+                                });
+                                let highlighted = index == picker.highlighted;
+                                let row = match &item {
+                                    PickerItem::Block(block_type) => option_row(
+                                        "flow-picker-item",
+                                        index,
+                                        highlighted,
+                                        Icon::default()
+                                            .path(icon(*block_type))
+                                            .size_4()
+                                            .text_color(color(*block_type, cx)),
+                                        block_type.name(),
+                                        block_type.description(),
+                                        cx,
+                                    ),
+                                    PickerItem::Request(request) => request_row(
+                                        "flow-picker-item",
+                                        index,
+                                        highlighted,
+                                        request,
+                                        cx,
+                                    ),
+                                }
+                                .on_click(cx.listener(
+                                    move |this, _, window, cx| this.pick(item.clone(), window, cx),
+                                ));
 
-                        div().children(heading).child(row)
-                    })),
+                                div().children(heading).child(row)
+                            })),
+                    )
+                    .child(
+                        scroll::Scrollbar::vertical(&picker.scroll)
+                            .mode(scroll::ScrollbarMode::Always),
+                    ),
             )
             .into_any_element()
     }
@@ -392,8 +406,14 @@ pub(super) fn option_row(
         .text_sm()
         .when(selected, |this| this.bg(theme.accent))
         .hover(|this| this.bg(theme.accent.opacity(0.7)))
-        .child(h_flex().flex_none().child(leading))
-        .child(div().flex_none().child(title.into()))
+        .child(
+            h_flex()
+                .flex_none()
+                .min_w_9()
+                .justify_center()
+                .child(leading),
+        )
+        .child(div().min_w(rems(8.)).flex_none().child(title.into()))
         .child(
             div()
                 .min_w_0()

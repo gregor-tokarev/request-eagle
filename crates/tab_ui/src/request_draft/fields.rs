@@ -282,7 +282,7 @@ impl RequestFields {
     }
 
     fn new_row(&mut self, field: &Field, window: &mut Window, cx: &mut Context<Self>) -> FieldRow {
-        let key = VariableField::new("Key", field.key.clone(), self.scope.clone(), window, cx);
+        let key = VariableField::new("Add key", field.key.clone(), self.scope.clone(), window, cx);
         let value =
             VariableField::new("Value", field.value.clone(), self.scope.clone(), window, cx);
         let description = cx.new(|cx| {
@@ -361,6 +361,7 @@ impl Render for RequestFields {
                             // Each cell spans the row, which a wrapped value can
                             // make taller, so the column lines do too.
                             .items_stretch()
+                            .bg(cx.theme().muted.opacity(0.45))
                             .border_t_1()
                             .border_color(cx.theme().border)
                             .capture_any_mouse_down(cx.listener(
@@ -380,6 +381,13 @@ impl Render for RequestFields {
                                     .items_center()
                                     .justify_center()
                                     // The other generated headers are always sent.
+                                    .when(!jar_cookies, |this| {
+                                        this.child(
+                                            Icon::new(gpui_kit::assets::IconName::Lock)
+                                                .size_3()
+                                                .text_color(cx.theme().muted_foreground),
+                                        )
+                                    })
                                     .when(jar_cookies, |this| {
                                         this.child(
                                             Checkbox::new("send-cookies")
@@ -447,21 +455,35 @@ impl Render for RequestFields {
 
                 ui::kv_row(("request-field", row.key.input.entity_id()), cx)
                     .group("request-field-row")
-                    .child(div().w_9().flex_none().flex().justify_center().when(
-                        populated,
-                        |this| {
-                            this.child(
-                                Checkbox::new("enabled")
-                                    .debug_selector(move || format!("{id}-enabled-{index}"))
-                                    .accessibility_label(format!("Enable {id} row {}", index + 1))
-                                    .checked(row.enabled)
-                                    .on_click(cx.listener(move |this, enabled, _, cx| {
-                                        this.rows[index].enabled = *enabled;
-                                        this.emit_change(cx);
-                                    })),
-                            )
-                        },
-                    ))
+                    .child(
+                        div()
+                            .w_9()
+                            .flex_none()
+                            .flex()
+                            .justify_center()
+                            .when(!populated, |this| {
+                                this.child(
+                                    Icon::new(IconName::Plus)
+                                        .size_3p5()
+                                        .text_color(cx.theme().muted_foreground),
+                                )
+                            })
+                            .when(populated, |this| {
+                                this.child(
+                                    Checkbox::new("enabled")
+                                        .debug_selector(move || format!("{id}-enabled-{index}"))
+                                        .accessibility_label(format!(
+                                            "Enable {id} row {}",
+                                            index + 1
+                                        ))
+                                        .checked(row.enabled)
+                                        .on_click(cx.listener(move |this, enabled, _, cx| {
+                                            this.rows[index].enabled = *enabled;
+                                            this.emit_change(cx);
+                                        })),
+                                )
+                            }),
+                    )
                     .children(
                         [
                             ("key", &row.key.input, Some(&row.key.completion)),
@@ -486,6 +508,10 @@ impl Render for RequestFields {
                                     div()
                                         .flex_1()
                                         .min_w_0()
+                                        .when(input.read(cx).value().is_empty(), |cell| {
+                                            cell.opacity(0.75)
+                                        })
+                                        .when(!row.enabled && populated, |cell| cell.opacity(0.65))
                                         .when(column == "description" && populated, |input| {
                                             input.pr_7()
                                         })

@@ -31,6 +31,9 @@ impl ResponseView {
             .media(
                 EmptyMedia::new()
                     .with_variant(EmptyMediaVariant::Icon)
+                    .size_10()
+                    .mb_1()
+                    .bg(cx.theme().danger.opacity(0.12))
                     .child(Icon::new(IconName::TriangleAlert).text_color(cx.theme().danger)),
             )
             .title(

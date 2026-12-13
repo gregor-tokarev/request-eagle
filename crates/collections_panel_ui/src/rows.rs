@@ -23,8 +23,7 @@ use super::{
 const INDENT: f32 = 1.;
 /// The space before the first level, in rems.
 const INSET: f32 = 0.25;
-/// The column where branches show their chevron and requests leave a gap,
-/// so a request's method starts where a folder's icon does, in rems.
+/// Width of a branch's chevron, in rems. The indent guide runs through its center.
 const CHEVRON: f32 = 1.;
 
 const OPEN_IN_FILE_MANAGER_LABEL: &str = if cfg!(target_os = "macos") {
@@ -40,7 +39,7 @@ type PanelMenuAction =
     fn(&mut CollectionPanel, PathBuf, &mut Window, &mut Context<CollectionPanel>);
 
 impl CollectionPanel {
-    pub(super) fn row(&self, row: usize, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn row(&self, row: usize, focused: bool, cx: &Context<Self>) -> AnyElement {
         let index = self.visible[row];
         let item = &self.tree.items[index];
 
@@ -67,7 +66,11 @@ impl CollectionPanel {
             .flatten();
         let menu = self.row_menu(index, delete_label, cx);
         let expanded = !self.query.is_empty() || !self.collapsed.contains(&index);
-        let selected = self.selected == Some(index);
+        let selected = if focused {
+            self.selected == Some(index)
+        } else {
+            self.active_request.as_ref() == Some(&item.path)
+        };
         let theme = cx.theme();
         let drop_position = self
             .drop_target
@@ -95,7 +98,10 @@ impl CollectionPanel {
                 .child(Input::new(&rename.input).small())
                 .into_any_element()
         } else {
+            let title = item.label.clone();
             div()
+                .id(("collection-label", index))
+                .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
                 .flex_1()
                 .min_w_0()
                 .text_ellipsis()
@@ -116,20 +122,20 @@ impl CollectionPanel {
             .when(drop_position == Some(MovePlacement::Inside), |this| {
                 this.bg(theme.info.opacity(0.25))
             })
-            .child(
-                div()
-                    .flex_none()
-                    .w(rems(CHEVRON))
-                    .flex()
-                    .justify_center()
-                    .text_color(theme.muted_foreground)
-                    .when(item.is_branch(), |this| {
-                        this.child(Icon::new(chevron).size_3())
-                    }),
-            )
+            .when(item.is_branch(), |row| {
+                row.child(
+                    div()
+                        .flex_none()
+                        .w(rems(CHEVRON))
+                        .flex()
+                        .justify_center()
+                        .text_color(theme.muted_foreground)
+                        .child(Icon::new(chevron).size_3()),
+                )
+            })
             .map(|this| match item.kind {
                 ItemKind::Request(method) => {
-                    this.child(div().flex_none().mr_1().child(method_label(method, cx)))
+                    this.child(div().flex_none().min_w_10().child(method_label(method, cx)))
                 }
                 ItemKind::Folder => this.child(
                     Icon::new(folder_icon)
@@ -138,8 +144,14 @@ impl CollectionPanel {
                         .mr_1()
                         .text_color(theme.muted_foreground),
                 ),
-                // Collections are the roots of the tree, so their name is enough.
-                ItemKind::Collection | ItemKind::Empty => this,
+                ItemKind::Collection => this.child(
+                    Icon::default()
+                        .path("icons/package.svg")
+                        .size_4()
+                        .mr_1()
+                        .text_color(theme.muted_foreground),
+                ),
+                ItemKind::Empty => this,
             })
             .child(label)
             .when(rename.is_none(), |this| {
@@ -177,7 +189,12 @@ impl CollectionPanel {
                             .child(format!("{count}")),
                     )
                 })
-                .child(self.overflow_menu_slot(index, selected, menu.clone(), cx))
+                .child(self.overflow_menu_slot(
+                    index,
+                    focused && selected,
+                    menu.clone(),
+                    cx,
+                ))
             });
 
         let el = row_shell(ElementId::Path(item.path.clone().into()), index)
@@ -551,7 +568,6 @@ fn row_body(depth: usize, extra_indent: f32, cx: &App) -> Div {
         .size_full()
         .rounded(cx.theme().radius_tokens().md)
         .pl(rems(INSET + INDENT * depth as f32 + extra_indent))
-        .pr_1()
         .gap_1()
         .children(indent_guides(depth, cx))
 }

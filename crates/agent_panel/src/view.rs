@@ -91,50 +91,46 @@ impl AgentPanel {
         let theme = cx.theme();
         let shortcut = Kbd::binding_for_action(&AddToAgent, Some("Workspace"), window);
 
-        empty_state("agent-intro")
+        empty_state("agent-intro").justify_start().pt_6()
             .child(
                 Icon::default()
                     .path("icons/sparkles.svg")
                     .size_6()
-                    .text_color(theme.muted_foreground),
+                    .text_color(theme.primary),
             )
             .child(
                 div()
                     .text_base()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(format!("Ask {} about your API", self.agent.name)),
+                    .child("Ask about your API"),
             )
             .child(
                 h_flex()
                     .flex_wrap()
-                    .gap_x_1()
-                    .gap_y_0p5()
+                    .gap_x_2()
+                    .gap_y_1()
                     .text_sm()
                     .text_color(theme.muted_foreground)
-                    // A line of its own that wraps, before the shortcut,
-                    // when the panel is narrow.
-                    .child(
-                        div()
-                            .min_w_0()
-                            .child("Cite what you select in a request or response with"),
-                    )
-                    .when_some(shortcut, |this, shortcut| this.child(shortcut)),
+                    .when_some(shortcut, |this, shortcut| this.child(shortcut))
+                    .child("Add selected text"),
             )
-            .children(
-                [
-                    "Type @ to mention a saved request, flow or collection.",
-                    "The agent can read your code, and run and edit saved requests and flows.",
-                ]
-                .map(|line| div().text_sm().text_color(theme.muted_foreground).child(line)),
-            )
+            .child(div().text_sm().text_color(theme.muted_foreground)
+                .child("Type @ to include a request, flow or collection."))
             .child(
-                div()
-                    .text_xs()
+                v_flex()
+                    .gap_2()
+                    .border_t_1().border_color(theme.border).pt_3()
+                    .text_sm()
                     .text_color(theme.muted_foreground)
-                    .child(format!(
+                    .child(if self.briefing.cli.is_some() {
+                        "The agent can read code, edit flows and run requests."
+                    } else {
+                        "The agent can read code and edit saved requests and flows."
+                    })
+                    .child(div().text_xs().child(format!(
                         "Works in {}",
                         home_relative(self.session.as_ref().map_or(&self.directory, |s| &s.directory))
-                    )),
+                    ))),
             )
             .when(
                 self.briefing.cli.is_none() && self.installed.is_some(),
@@ -148,13 +144,13 @@ impl AgentPanel {
                             .text_color(theme.muted_foreground)
                             // Wraps, before the link, when the panel is narrow.
                             .child(div().min_w_0().child(
-                                "Install the Request Eagle CLI to let the agent run requests.",
+                                "Install the Request Eagle CLI to run requests.",
                             ))
                             .child(
                                 Button::new("agent-install-cli")
                                     .link()
                                     .xsmall()
-                                    .label("How")
+                                    .label("Installation guide")
                                     .on_click(|_, _, cx| {
                                         cx.open_url(
                                             "https://github.com/gregor-tokarev/request-eagle/blob/main/docs/cli.md#install",
@@ -448,10 +444,14 @@ impl AgentPanel {
                         };
                         // The button leaves out the provider OpenCode names
                         // the model with, which the menu still shows.
-                        let short_name = (model && strip_provider)
-                            .then(|| agent::without_provider(&name))
-                            .filter(|&short| short != name)
-                            .map(|short| SharedString::from(short.to_owned()));
+                        let short = if model && strip_provider {
+                            agent::without_provider(&name)
+                        } else {
+                            &name
+                        };
+                        let short = short.strip_suffix(" (recommended)").unwrap_or(short);
+                        let short_name =
+                            (short != name).then(|| SharedString::from(short.to_owned()));
                         OptionChoice {
                             value,
                             name: name.into(),
@@ -531,7 +531,7 @@ fn empty_state(selector: &'static str) -> Div {
         .flex_1()
         .min_h_0()
         .justify_center()
-        .px_6()
+        .px_4()
         .gap_3()
 }
 

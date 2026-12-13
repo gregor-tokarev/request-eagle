@@ -84,7 +84,7 @@ impl GitPanel {
             ),
             (
                 &mut self.remote_urls,
-                "git@github.com:you/collections.git",
+                "Remote repository URL",
                 GitAction::Publish,
                 true,
             ),
@@ -263,16 +263,13 @@ impl GitPanel {
                         ))
                         .when_some(url, |this, url| {
                             let filled = !url.read(cx).value().trim().is_empty();
-                            this.child(
-                                h_flex()
-                                    .gap_2()
-                                    .child(div().flex_1().min_w_0().child(Input::new(&url)))
-                                    .child(
-                                        action_button("Publish", GitAction::Publish, filled)
-                                            .label("Publish")
-                                            .primary(),
-                                    ),
-                            )
+                            this.child(Input::new(&url).aria_label("Remote repository URL"))
+                                .child(
+                                    action_button("Publish", GitAction::Publish, filled)
+                                        .label("Publish")
+                                        .primary()
+                                        .w_full(),
+                                )
                         })
                     })
                     .when(changes > 0 && !interrupted, |this| {
@@ -307,7 +304,16 @@ impl GitPanel {
     fn render_changes(&self, known: &GitRepository, status: &Status, cx: &App) -> AnyElement {
         let theme = cx.theme();
         if status.changes.is_empty() {
-            return note("No changes to commit.", theme.muted_foreground).into_any_element();
+            return h_flex()
+                .gap_2()
+                .py_2()
+                .child(
+                    Icon::new(IconName::CircleCheck)
+                        .size_4()
+                        .text_color(theme.success),
+                )
+                .child(note("No changes to commit", theme.muted_foreground))
+                .into_any_element();
         }
 
         let hidden = status.changes.len().saturating_sub(LISTED_CHANGES);

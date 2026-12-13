@@ -448,7 +448,7 @@ impl GrpcResponse {
             .child(self.status(cx))
     }
 
-    /// `Status code: 0 OK • 12 ms`, or a Streaming badge while a stream is open.
+    /// `OK (0) • 12 ms`, or a Streaming badge while a stream is open.
     fn status(&self, cx: &App) -> AnyElement {
         match &self.state {
             CallState::Running if self.kind != Some(MethodKind::Unary) => {
@@ -457,12 +457,12 @@ impl GrpcResponse {
                     .into_any_element()
             }
             CallState::Finished { status, elapsed } => status_code(
-                format!("{} {}", status.code, status.name()),
+                format!("{} ({})", status.name(), status.code),
                 status.is_ok(),
                 Some(*elapsed),
                 cx,
             ),
-            CallState::Cancelled => status_code("1 CANCELLED".into(), false, None, cx),
+            CallState::Cancelled => status_code("CANCELLED (1)".into(), false, None, cx),
             _ => div().into_any_element(),
         }
     }
@@ -520,6 +520,7 @@ impl GrpcResponse {
                 CallState::Idle => (
                     Icon::default()
                         .path("icons/send-horizontal.svg")
+                        .text_color(cx.theme().primary)
                         .into_any_element(),
                     "Invoke a method to see the response".into(),
                     ui::shortcut_description(&SendRequest, "to invoke", window),
@@ -772,7 +773,6 @@ fn shows_entry(index: usize, entry: &Entry, hidden: usize, filter: Filter, query
         && (query.is_empty() || entry.summary.to_lowercase().contains(query))
 }
 
-/// `Status code: 0 OK • 12 ms`, as Postman shows it.
 fn status_code(text: String, ok: bool, elapsed: Option<Duration>, cx: &App) -> AnyElement {
     let color = if ok {
         cx.theme().success
@@ -785,7 +785,6 @@ fn status_code(text: String, ok: bool, elapsed: Option<Duration>, cx: &App) -> A
         .gap_2()
         .text_xs()
         .text_color(cx.theme().muted_foreground)
-        .child("Status code:")
         .child(ui::status_badge(text, color, cx).debug_selector(|| "grpc-status-code".into()))
         .when_some(elapsed, |row, elapsed| {
             row.child("•").child(

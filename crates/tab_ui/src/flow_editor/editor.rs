@@ -9,6 +9,7 @@ use environment::EnvironmentSessions;
 use flow::{Block, BlockKind, BlockType, Connection, Flow, SavedFlow, StartInput};
 use gpui_kit::component::{
     resizable::{ResizableState, h_resizable, resizable_panel, v_resizable},
+    scroll::{Scrollbar, ScrollbarMode},
     v_flex,
 };
 use gpui_kit::{prelude::FluentBuilder as _, *};
@@ -266,6 +267,7 @@ pub struct FlowEditor {
     pub(super) environments: Option<Entity<Environments>>,
     pub(super) focus: FocusHandle,
     pub(super) log_open: bool,
+    pub(super) inspector_scroll: ScrollHandle,
     pub(super) log_scroll: UniformListScrollHandle,
     /// The view fits the flow once its size is known.
     pub(super) fitted: bool,
@@ -329,6 +331,7 @@ impl FlowEditor {
             environments,
             focus: cx.focus_handle(),
             log_open: false,
+            inspector_scroll: ScrollHandle::new(),
             log_scroll: UniformListScrollHandle::new(),
             fitted: false,
             hover: None,
@@ -1116,16 +1119,31 @@ impl Render for FlowEditor {
         self.update_layouts(cx);
         let inspector = self.render_inspector(cx);
         let inspected = inspector.is_some();
-        let canvas = h_resizable("flow-inspector-split")
-            .with_state(&self.inspector_split)
+        let canvas = v_resizable("flow-log-split")
+            .with_state(&self.log_split)
             .child(self.render_canvas(window, cx))
+            .child(
+                resizable_panel()
+                    .visible(self.log_open)
+                    .flex_none()
+                    .size(rems(12.).to_pixels(rem))
+                    .size_range(rems(7.).to_pixels(rem)..rems(48.).to_pixels(rem))
+                    .when(self.log_open, |this| this.child(self.render_run_log(cx))),
+            );
+        let split = h_resizable("flow-inspector-split")
+            .with_state(&self.inspector_split)
+            .child(canvas.into_any_element())
             .child(
                 resizable_panel()
                     .visible(inspected)
                     .flex_none()
                     .size(rems(22.).to_pixels(rem))
                     .size_range(rems(16.).to_pixels(rem)..rems(44.).to_pixels(rem))
-                    .children(inspector),
+                    .children(inspector.map(|panel| {
+                        div().relative().size_full().child(panel).child(
+                            Scrollbar::vertical(&self.inspector_scroll).mode(ScrollbarMode::Always),
+                        )
+                    })),
             );
 
         v_flex()
@@ -1135,19 +1153,12 @@ impl Render for FlowEditor {
             .min_h_0()
             .child(self.render_toolbar(cx))
             .child(
-                div().flex_1().min_h_0().min_w_0().overflow_hidden().child(
-                    v_resizable("flow-log-split")
-                        .with_state(&self.log_split)
-                        .child(canvas)
-                        .child(
-                            resizable_panel()
-                                .visible(self.log_open)
-                                .flex_none()
-                                .size(rems(13.).to_pixels(rem))
-                                .size_range(rems(7.).to_pixels(rem)..rems(48.).to_pixels(rem))
-                                .when(self.log_open, |this| this.child(self.render_run_log(cx))),
-                        ),
-                ),
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .child(split),
             )
     }
 }

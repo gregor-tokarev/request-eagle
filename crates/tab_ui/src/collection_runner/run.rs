@@ -223,6 +223,12 @@ impl RunResult {
         self.scripts.iter().flat_map(|report| &report.tests)
     }
 
+    pub fn untested(&self) -> bool {
+        matches!(self.outcome, Outcome::Response { .. })
+            && !self.is_error()
+            && self.tests().next().is_none()
+    }
+
     pub fn test_counts(&self) -> (usize, usize) {
         self.tests()
             .fold((0, 0), |(passed, failed), test| match test.error {
@@ -252,6 +258,7 @@ pub(crate) struct Totals {
     /// Requests with a test that passed, and with one that failed.
     pub passing_requests: usize,
     pub failing_requests: usize,
+    pub untested_requests: usize,
     /// Requests that a pre-request script skipped.
     pub skipped: usize,
     /// Requests that could not be sent or whose scripts failed.
@@ -269,6 +276,7 @@ impl Totals {
         self.failed += failed;
         self.passing_requests += usize::from(passed > 0);
         self.failing_requests += usize::from(failed > 0);
+        self.untested_requests += usize::from(result.untested());
         self.logs += result.log_count();
 
         match result.outcome {

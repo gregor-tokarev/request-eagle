@@ -8,7 +8,7 @@ use gpui_kit::{prelude::FluentBuilder as _, *};
 use preferences::Preferences;
 
 // Shared by the ordinary pages and the virtualized appearance/keybinding pages.
-pub(crate) const PAGE_WIDTH: Rems = rems(55.);
+pub(crate) const PAGE_WIDTH: Rems = rems(63.);
 
 #[cfg(target_os = "linux")]
 pub(crate) const KEYRING_NAME: &str = "your desktop keyring";
@@ -42,7 +42,7 @@ pub(crate) fn page_header(
     v_flex()
         .w_full()
         .flex_none()
-        .gap_3()
+        .gap_2()
         .child(
             h_flex()
                 .justify_between()
@@ -95,7 +95,7 @@ pub(crate) fn row(
 ) -> Div {
     h_flex()
         .w_full()
-        .items_start()
+        .items_center()
         .justify_between()
         .flex_wrap()
         .gap_4()

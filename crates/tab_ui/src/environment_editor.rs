@@ -240,29 +240,54 @@ impl EnvironmentEditor {
 
         h_flex()
             .flex_none()
-            .h_10()
+            .h_12()
             .gap_2()
             .child(
                 Icon::new(IconName::Globe)
-                    .size_4()
+                    .size_5()
                     .flex_none()
                     .text_color(cx.theme().muted_foreground),
             )
             .child(
                 div()
                     .debug_selector(|| "environment-name".into())
-                    .w(rems(20.))
+                    .w(rems(26.))
                     .min_w_0()
                     .when_some(self.name_input.as_ref(), |this, input| {
-                        this.child(Input::new(input).small().aria_label("Environment name"))
+                        this.child(
+                            Input::new(input)
+                                .small()
+                                .h_8()
+                                .aria_label("Environment name"),
+                        )
                     }),
+            )
+            .child(
+                Button::new(toggle_id)
+                    .debug_selector(move || toggle_id.into())
+                    .small()
+                    .ghost()
+                    .flex_none()
+                    .when(active, |button| button.text_color(cx.theme().success))
+                    .icon(icon)
+                    .label(label)
+                    .tooltip(tooltip)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let next = (!active).then(|| this.name.clone());
+                        this.environments
+                            .update(cx, |environments, cx| environments.set_active(next, cx));
+                    })),
             )
             .child(div().flex_1())
             .child(
                 Button::new("export-environment")
                     .small()
-                    .ghost()
-                    .label("Export to Postman")
+                    .outline()
+                    .h_8()
+                    .flex_none()
+                    .icon(Icon::default().path("icons/download.svg"))
+                    .label("Export")
+                    .tooltip("Export to Postman")
                     .disabled(self.load_error.is_some())
                     .on_click(cx.listener(|this, _, window, cx| {
                         crate::postman_export::export_environment(
@@ -275,23 +300,13 @@ impl EnvironmentEditor {
                     })),
             )
             .child(
-                Button::new(toggle_id)
-                    .debug_selector(move || toggle_id.into())
-                    .small()
-                    .ghost()
-                    .icon(icon)
-                    .label(label)
-                    .tooltip(tooltip)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        let next = (!active).then(|| this.name.clone());
-                        this.environments
-                            .update(cx, |environments, cx| environments.set_active(next, cx));
-                    })),
-            )
-            .child(
                 Button::new("save-environment")
                     .debug_selector(|| "save-environment".into())
                     .small()
+                    .primary()
+                    .h_8()
+                    .flex_none()
+                    .min_w_20()
                     .label("Save")
                     .disabled(!self.is_dirty())
                     .tooltip("Save variables")
@@ -324,8 +339,7 @@ impl Render for EnvironmentEditor {
                     .text_xs()
                     .text_color(cx.theme().muted_foreground)
                     .child(
-                        "While this environment is active, requests in every collection can use \
-                         its variables as {{name}}. They take precedence over collection variables.",
+                        "Use {{name}} in any request. Active environment variables override collection variables.",
                     ),
             )
             .when_some(

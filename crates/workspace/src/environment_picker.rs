@@ -24,6 +24,16 @@ struct EnvironmentChoice {
     choice: Choice,
 }
 
+impl EnvironmentChoice {
+    fn label(&self, icon: IconName) -> Div {
+        h_flex()
+            .min_w_0()
+            .gap_2()
+            .child(Icon::new(icon).size_3p5().flex_none())
+            .child(div().min_w_0().truncate().child(self.title.clone()))
+    }
+}
+
 impl SearchableListItem for EnvironmentChoice {
     type Value = Choice;
 
@@ -31,13 +41,21 @@ impl SearchableListItem for EnvironmentChoice {
         self.title.clone()
     }
 
+    fn display_title(&self) -> Option<AnyElement> {
+        let icon = if matches!(self.choice, Choice::Environment(Some(_))) {
+            IconName::CircleCheck
+        } else {
+            IconName::Globe
+        };
+        Some(self.label(icon).into_any_element())
+    }
+
     fn render(&self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        h_flex()
-            .gap_2()
-            .when(self.choice == Choice::Create, |this| {
-                this.child(Icon::new(IconName::Plus).size_3p5())
-            })
-            .child(self.title.clone())
+        self.label(if self.choice == Choice::Create {
+            IconName::Plus
+        } else {
+            IconName::Globe
+        })
     }
 
     fn value(&self) -> &Self::Value {
@@ -124,7 +142,7 @@ impl EnvironmentPicker {
 
         if self.names.as_ref() != Some(&names) {
             let choices = std::iter::once(EnvironmentChoice {
-                title: "No Environment".into(),
+                title: "No environment".into(),
                 choice: Choice::Environment(None),
             })
             .chain(names.iter().map(|name| EnvironmentChoice {
@@ -175,7 +193,8 @@ impl Render for EnvironmentPicker {
         div()
             .debug_selector(|| "environment-picker".into())
             .flex_none()
-            .w(rems(11.))
+            .w(rems(12.))
+            .max_w(relative(0.30))
             .h_full()
             .border_l_1()
             .border_color(cx.theme().border)
@@ -188,7 +207,7 @@ impl Render for EnvironmentPicker {
                     .h(height)
                     .px_3()
                     .accessibility_label("Active environment")
-                    .menu_width(rems(18.))
+                    .menu_width(rems(14.))
                     .search_placeholder("Search"),
             )
     }

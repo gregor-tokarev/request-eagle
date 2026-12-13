@@ -299,13 +299,21 @@ impl SaveRequestDialog {
                     .h(rems(15.))
                     .overflow_y_scroll()
                     .when(visible.is_empty(), |list| {
-                        list.child(
-                            div()
-                                .p_3()
-                                .text_sm()
-                                .text_color(theme.muted_foreground)
-                                .child(empty_text),
-                        )
+                        list.items_center()
+                            .justify_center()
+                            .child(
+                                Icon::new(IconName::Folder)
+                                    .size_6()
+                                    .text_color(theme.muted_foreground),
+                            )
+                            .child(
+                                div()
+                                    .p_3()
+                                    .text_center()
+                                    .text_sm()
+                                    .text_color(theme.muted_foreground)
+                                    .child(empty_text),
+                            )
                     })
                     .children(visible.into_iter().map(|(index, destination)| {
                         let label = SharedString::from(destination.name());
@@ -340,6 +348,15 @@ impl Render for SaveRequestDialog {
         let new_collection_problem = self.new_collection_problem(cx);
         let has_target = self.selected.is_some() || self.new_collection.is_some();
 
+        let new_collection = || {
+            Button::new("save-new-collection")
+                .debug_selector(|| "save-new-collection".into())
+                .icon(IconName::Plus)
+                .label("New collection")
+                .accessibility_label("New collection")
+                .on_click(cx.listener(|this, _, window, cx| this.begin_new_collection(window, cx)))
+        };
+
         let location_body = match &self.new_collection {
             Some(input) => v_flex()
                 .gap_1()
@@ -357,40 +374,50 @@ impl Render for SaveRequestDialog {
                             .child(problem),
                     )
                 }),
+            None if self.destinations.is_empty() => h_flex()
+                .flex_wrap()
+                .gap_3()
+                .p_3()
+                .rounded(theme.radius_tokens().md)
+                .border_1()
+                .border_color(theme.border)
+                .child(
+                    Icon::new(IconName::Folder)
+                        .size_5()
+                        .text_color(theme.muted_foreground),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(rems(10.))
+                        .text_color(theme.muted_foreground)
+                        .child("Create a collection to save this request."),
+                )
+                .child(new_collection().outline()),
             None => self.destination_list(&query, current, cx),
         };
 
-        let footer =
-            h_flex()
-                .gap_2()
-                .when(self.new_collection.is_none(), |footer| {
-                    footer.child(
-                        Button::new("save-new-collection")
-                            .debug_selector(|| "save-new-collection".into())
-                            .ghost()
-                            .text_color(theme.muted_foreground)
-                            .child(div().underline().child("New collection"))
-                            .accessibility_label("New collection")
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.begin_new_collection(window, cx)
-                            })),
-                    )
-                })
-                .child(div().flex_1())
-                .child(
-                    Button::new("confirm-save-request")
-                        .debug_selector(|| "confirm-save-request".into())
-                        .primary()
-                        .label("Save")
-                        .disabled(!valid_name || !has_target || new_collection_problem.is_some())
-                        .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))),
-                )
-                .child(
-                    Button::new("cancel-save-request")
-                        .debug_selector(|| "cancel-save-request".into())
-                        .label("Cancel")
-                        .on_click(|_, window, cx| window.close_dialog(cx)),
-                );
+        let footer = h_flex()
+            .gap_2()
+            .when(
+                self.new_collection.is_none() && !self.destinations.is_empty(),
+                |footer| footer.child(new_collection().ghost()),
+            )
+            .child(div().flex_1())
+            .child(
+                Button::new("cancel-save-request")
+                    .debug_selector(|| "cancel-save-request".into())
+                    .label("Cancel")
+                    .on_click(|_, window, cx| window.close_dialog(cx)),
+            )
+            .child(
+                Button::new("confirm-save-request")
+                    .debug_selector(|| "confirm-save-request".into())
+                    .primary()
+                    .label("Save")
+                    .disabled(!valid_name || !has_target || new_collection_problem.is_some())
+                    .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))),
+            );
 
         v_flex()
             .key_context("Workspace")

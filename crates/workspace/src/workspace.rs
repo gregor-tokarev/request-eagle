@@ -308,6 +308,14 @@ impl Workspace {
             // inside a tab are reported apart, so they do not redraw it.
             cx.observe_in(&main_view, window, |this, _, window, cx| {
                 this.checkpoint_session(window, cx);
+                let request = this
+                    .main_view
+                    .read(cx)
+                    .active_page()
+                    .and_then(|page| page.location(cx))
+                    .map(|location| location.path.clone());
+                this.sidebar
+                    .update(cx, |sidebar, cx| sidebar.set_active_request(request, cx));
                 // The next thread works where the active tab's collection is.
                 let directory = this.agent_directory(cx);
                 this.agent_panel
@@ -911,16 +919,27 @@ impl Workspace {
             )
             .child(
                 div()
+                    .min_w_0()
+                    .truncate()
                     .text_xs()
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(label.to_uppercase()),
             )
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(count.to_string()),
-            );
+            .when(count > 0, |this| {
+                this.child(
+                    div()
+                        .flex_none()
+                        .px_1p5()
+                        .h_4()
+                        .flex()
+                        .items_center()
+                        .rounded(theme.radius_tokens().sm)
+                        .bg(theme.foreground.opacity(0.06))
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(count.to_string()),
+                )
+            });
 
         div().flex_none().h_8().w_full().px_2().child(
             h_flex()
@@ -1043,17 +1062,31 @@ impl Workspace {
             }
             panel = panel.child(self.section_header(section, progress, count, buttons, window, cx));
 
-            // Open sections share the height, like the sections of an editor sidebar,
-            // and collections, the main one, get twice the share of the others.
-            // A folding section gives its share away and clips its rows. An open
-            // one does not clip, so focus rings at its edges stay whole.
             if progress > 0.0 {
                 let (_, _, share) = section.meta();
+                // Give spare space to longer lists. A row and a filter each
+                // take two rems. Empty sections need room for a wrapped hint.
+                let rows = if section == SidebarSection::Collections {
+                    self.sidebar.read(cx).visible_row_count()
+                } else {
+                    count
+                };
+                let content = if rows == 0 {
+                    4.5
+                } else {
+                    rows as f32 * 2. + 0.5
+                };
+                let limit = match section {
+                    SidebarSection::Environments | SidebarSection::Flows => Some(content),
+                    SidebarSection::Collections => Some(content + 2.),
+                    _ => None,
+                };
                 panel = panel.child(
                     div()
                         .w_full()
                         .flex_basis(relative(0.))
                         .flex_grow(progress * share)
+                        .when_some(limit, |view, height| view.max_h(rems(height * progress)))
                         .min_h_0()
                         .when(progress < 1.0, |this| this.overflow_hidden())
                         .child(view.cached(StyleRefinement::default().size_full())),

@@ -144,7 +144,7 @@ impl GrpcDraft {
             .child(
                 Button::new("grpc-invoke")
                     .debug_selector(|| "grpc-invoke".into())
-                    .primary()
+                    .when(!running, |button| button.primary())
                     .min_w_20()
                     .flex_none()
                     .label(if running { "Cancel" } else { "Invoke" })

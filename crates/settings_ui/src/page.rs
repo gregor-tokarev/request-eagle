@@ -1,7 +1,7 @@
 use gpui_kit::component::{
     button::*,
     resizable::{h_resizable, resizable_panel},
-    scroll::ScrollableElement as _,
+    scroll::{Scrollbar, ScrollbarMode},
     *,
 };
 use gpui_kit::{prelude::FluentBuilder as _, *};
@@ -64,6 +64,7 @@ pub struct Settings {
     appearance: Entity<AppearanceSettings>,
     keybindings: Entity<KeybindingsPage>,
     focus_handle: FocusHandle,
+    scroll: ScrollHandle,
 }
 
 impl EventEmitter<SettingsEvent> for Settings {}
@@ -79,6 +80,7 @@ impl Settings {
             appearance: cx.new(|cx| AppearanceSettings::new(window, cx)),
             keybindings: cx.new(|cx| KeybindingsPage::new(window, cx)),
             focus_handle: cx.focus_handle(),
+            scroll: ScrollHandle::new(),
         }
     }
 
@@ -92,6 +94,9 @@ impl Settings {
     }
 
     pub fn select_page(&mut self, page: SettingsPage, window: &mut Window, cx: &mut Context<Self>) {
+        if self.page != page {
+            self.scroll.set_offset(Point::default());
+        }
         self.page = page;
         self.focus(window, cx);
         if page == SettingsPage::Agents {
@@ -123,16 +128,19 @@ impl Settings {
         v_flex()
             .w_full()
             .h_full()
-            .bg(cx.theme().background)
-            .pt_8()
-            .px_2()
-            .pb_2()
+            .bg(cx.theme().sidebar)
+            .pt_6()
+            .px_3()
+            .pb_3()
+            .gap_1()
+            .child(div().px_2().pb_3().child("Settings"))
             .children(
                 self.page_buttons(cx)
                     .into_iter()
                     .map(|button| button.w_full()),
             )
             .child(div().flex_1())
+            .child(div().h_px().bg(cx.theme().border).mb_2())
             .child(
                 nav_button(
                     "settings-back",
@@ -160,13 +168,20 @@ fn nav_button(
     Button::new(id)
         .ghost()
         .px_2()
+        .h_9()
+        .gap_2()
         .rounded(theme.radius_tokens().md)
-        .text_color(theme.muted_foreground)
+        .text_color(theme.sidebar_foreground)
         .selected(selected)
         .when(selected, |this| {
-            this.bg(theme.muted).text_color(theme.foreground)
+            this.bg(theme.sidebar_accent)
+                .text_color(theme.sidebar_accent_foreground)
         })
-        .icon(icon.size_4())
+        .icon(icon.size_4().text_color(if selected {
+            theme.sidebar_accent_foreground
+        } else {
+            theme.muted_foreground
+        }))
         .accessibility_label(label)
         .child(
             div()
@@ -195,6 +210,9 @@ impl Render for Settings {
                     h_flex()
                         .px_3()
                         .py_2()
+                        .bg(cx.theme().sidebar)
+                        .border_b_1()
+                        .border_color(cx.theme().border)
                         .gap_2()
                         .flex_wrap()
                         .children(self.page_buttons(cx))
@@ -219,6 +237,13 @@ impl Render for Settings {
                     .min_h_0()
                     .child(self.appearance.clone())
                     .into_any_element(),
+                SettingsPage::Agents if AgentSettings::pin_providers(window) => v_flex()
+                    .flex_1()
+                    .min_h_0()
+                    .items_center()
+                    .p(inset)
+                    .child(self.agents.clone())
+                    .into_any_element(),
                 SettingsPage::Keybindings => h_flex()
                     .flex_1()
                     .min_h_0()
@@ -231,16 +256,25 @@ impl Render for Settings {
                 | SettingsPage::Agents
                 | SettingsPage::Proxy
                 | SettingsPage::Certificates => div()
-                    .id("settings-scroll")
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scrollbar()
-                    .child(v_flex().items_center().p(inset).child(match self.page {
-                        SettingsPage::Agents => self.agents.clone().into_any_element(),
-                        SettingsPage::Proxy => self.proxy.clone().into_any_element(),
-                        SettingsPage::Certificates => self.certificates.clone().into_any_element(),
-                        _ => self.general.clone().into_any_element(),
-                    }))
+                    .relative()
+                    .child(
+                        div()
+                            .id("settings-scroll")
+                            .size_full()
+                            .overflow_y_scroll()
+                            .track_scroll(&self.scroll)
+                            .child(v_flex().items_center().p(inset).child(match self.page {
+                                SettingsPage::Agents => self.agents.clone().into_any_element(),
+                                SettingsPage::Proxy => self.proxy.clone().into_any_element(),
+                                SettingsPage::Certificates => {
+                                    self.certificates.clone().into_any_element()
+                                }
+                                _ => self.general.clone().into_any_element(),
+                            })),
+                    )
+                    .child(Scrollbar::vertical(&self.scroll).mode(ScrollbarMode::Always))
                     .into_any_element(),
             });
 

@@ -25,6 +25,7 @@ pub(crate) struct AppearanceSettings {
     list: gpui_kit::ListState,
     rows: Vec<PageRow>,
     columns: usize,
+    dark_first: bool,
     layout_font_size: Pixels,
     error: Option<String>,
     _font_subscription: Subscription,
@@ -84,6 +85,7 @@ impl AppearanceSettings {
             list: gpui_kit::ListState::new(0, ListAlignment::Top, px(0.)).measure_all(),
             rows: Vec::new(),
             columns: 0,
+            dark_first: false,
             layout_font_size: px(0.),
             error: None,
             _font_subscription: subscription,
@@ -119,6 +121,12 @@ impl AppearanceSettings {
                     .label(label)
                     .outline()
                     .selected(selected == mode)
+                    .when(selected == mode, |button| {
+                        button
+                            .bg(cx.theme().primary.opacity(0.14))
+                            .border_color(cx.theme().primary)
+                            .text_color(cx.theme().foreground)
+                    })
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.save(|appearance| appearance.mode = mode, cx);
                     }))
@@ -362,13 +370,16 @@ impl AppearanceSettings {
             .children(error_text(self.error.as_deref(), cx))
     }
 
-    fn update_rows(&mut self, width: Pixels, font_size: Pixels) {
+    fn update_rows(&mut self, width: Pixels, font_size: Pixels, dark_first: bool) {
         let gap = font_size * 0.75;
         let columns = ((width + gap) / (THEME_CARD_WIDTH.to_pixels(font_size) + gap))
             .floor()
             .max(1.) as usize;
 
-        if self.columns == columns && self.layout_font_size == font_size {
+        if self.columns == columns
+            && self.layout_font_size == font_size
+            && self.dark_first == dark_first
+        {
             return;
         }
 
@@ -376,7 +387,8 @@ impl AppearanceSettings {
         self.layout_font_size = font_size;
         self.rows = vec![PageRow::Header];
 
-        for dark in [false, true] {
+        self.dark_first = dark_first;
+        for dark in [dark_first, !dark_first] {
             self.rows.push(PageRow::Heading(dark));
 
             let indices = self
@@ -444,6 +456,7 @@ impl Render for AppearanceSettings {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let padding = layout::page_inset(window).to_pixels(window.rem_size());
         let font_size = cx.theme().font_size;
+        let dark_first = cx.theme().mode.is_dark();
         let weak = cx.entity().downgrade();
         let row_view = weak.clone();
 
@@ -456,6 +469,7 @@ impl Render for AppearanceSettings {
                         (bounds.size.width - padding * 2.)
                             .min(layout::PAGE_WIDTH.to_pixels(font_size)),
                         font_size,
+                        dark_first,
                     );
                 });
             })
@@ -469,6 +483,6 @@ impl Render for AppearanceSettings {
                 .px(padding)
                 .py(layout::page_inset(window)),
             )
-            .child(scroll::Scrollbar::vertical(&self.list))
+            .child(scroll::Scrollbar::vertical(&self.list).mode(scroll::ScrollbarMode::Always))
     }
 }

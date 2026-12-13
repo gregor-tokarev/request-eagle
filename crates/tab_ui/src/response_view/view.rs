@@ -346,13 +346,28 @@ impl ResponseView {
         };
         let events = self.event_log().is_some();
 
-        // One row at every width. The tabs keep their spacing and scroll when
-        // they do not fit, and the metadata takes the space they leave.
+        // In a drawer, give status and timing their own row so they don't
+        // displace the response tabs or disappear behind them.
+        let stacked = self
+            .toolbar_width
+            .is_some_and(|width| width < rems(55.).to_pixels(window.rem_size()));
         h_flex()
             .flex_none()
             .min_w_0()
             .min_h_11()
-            .gap_3()
+            .when(stacked, |row| {
+                row.flex_col_reverse().items_stretch().gap_1().py_1()
+            })
+            .when(!stacked, |row| {
+                row.gap_3().child(
+                    div()
+                        .flex_none()
+                        .pr_3()
+                        .border_r_1()
+                        .border_color(cx.theme().border)
+                        .child("Response"),
+                )
+            })
             .child(
                 Tabs::new("response-sections")
                     .flex()
@@ -401,7 +416,7 @@ impl ResponseView {
                 // status too long for the rest of the row is shortened.
                 let max_width = self.toolbar_width.map(|width| {
                     let rem = window.rem_size();
-                    (width - (TABS_MIN_WIDTH + rems(0.75)).to_pixels(rem))
+                    (width - (TABS_MIN_WIDTH + rems(if stacked { 1. } else { 7. })).to_pixels(rem))
                         .max(rems(3.).to_pixels(rem))
                 });
                 let metadata = match events.as_ref().map(|events| events.read(cx)) {
@@ -417,7 +432,16 @@ impl ResponseView {
 
                 // The metadata takes the width the tabs leave, but no less
                 // than its own minimum, so the status always shows.
-                row.child(h_flex().flex_1().justify_end().child(metadata))
+                row.child(
+                    h_flex()
+                        .when(stacked, |line| {
+                            line.w_full()
+                                .justify_between()
+                                .child(div().child("Response"))
+                        })
+                        .when(!stacked, |line| line.flex_1().justify_end())
+                        .child(metadata),
+                )
             })
             .on_prepaint({
                 let view = cx.entity().downgrade();
@@ -438,32 +462,34 @@ impl ResponseView {
     }
 
     fn empty_state(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let (media, title, description): (AnyElement, SharedString, Option<AnyElement>) =
-            match &self.state {
-                ResponseState::Failed {
-                    summary,
-                    details_open,
-                    details_copied,
-                } => return self.failure_state(summary, *details_open, *details_copied, cx),
-                ResponseState::Waiting => (
-                    ui::spinning_loader("response-loading").into_any_element(),
-                    "Sending request…".into(),
-                    None,
+        match &self.state {
+            ResponseState::Failed {
+                summary,
+                details_open,
+                details_copied,
+            } => {
+                return self.failure_state(summary, *details_open, *details_copied, cx);
+            }
+            ResponseState::Waiting => ui::empty_state(
+                ui::spinning_loader("response-loading"),
+                "Sending request…",
+                None,
+            ),
+            ResponseState::Empty(title) => ui::empty_with_media(
+                empty::EmptyMedia::new().mb_1().child(
+                    svg()
+                        .path("icons/request-flight.svg")
+                        .w(rems(10.5))
+                        .h(rems(4.75))
+                        .text_color(cx.theme().primary),
                 ),
-                ResponseState::Empty(title) => (
-                    Icon::default()
-                        .path("icons/send-horizontal.svg")
-                        .into_any_element(),
-                    title.clone(),
-                    ui::shortcut_description(&SendRequest, "to send", window),
-                ),
-                // Its sections show a response, and failures return above.
-                ResponseState::Received { .. } => return div().into_any_element(),
-            };
-
-        ui::empty_state(media, title, description)
-            .debug_selector(|| "response-empty".into())
-            .into_any_element()
+                title.clone(),
+                ui::shortcut_description(&SendRequest, "to send", window),
+            ),
+            ResponseState::Received { .. } => return div().into_any_element(),
+        }
+        .debug_selector(|| "response-empty".into())
+        .into_any_element()
     }
 }
 

@@ -281,6 +281,7 @@ impl CookiePage {
                     .flex_none()
                     .border_b_1()
                     .border_color(cx.theme().border)
+                    .bg(cx.theme().table_head)
                     .text_xs()
                     .text_color(cx.theme().muted_foreground)
                     .children(COLUMNS.map(|(label, share)| column(share).child(label)))
@@ -482,8 +483,7 @@ impl Render for CookiePage {
                     .text_xs()
                     .text_color(cx.theme().muted_foreground)
                     .child(
-                        "Cookies that responses set are kept here and sent with later requests \
-                         to the same sites. They stay until they expire or you delete them.",
+                        "Requests reuse cookies for matching sites until they expire or you delete them.",
                     ),
             )
             .when(!enabled, |this| {

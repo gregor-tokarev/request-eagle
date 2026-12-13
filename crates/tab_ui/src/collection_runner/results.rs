@@ -21,6 +21,7 @@ pub(super) enum ResultFilter {
     All,
     Passed,
     Failed,
+    Untested,
     Skipped,
     Errors,
     Console,
@@ -32,6 +33,7 @@ impl ResultFilter {
             Self::All => true,
             Self::Passed => result.tests().any(|test| test.error.is_none()),
             Self::Failed => result.tests().any(|test| test.error.is_some()),
+            Self::Untested => result.untested(),
             Self::Skipped => matches!(result.outcome, Outcome::Skipped(_)),
             Self::Errors => result.is_error(),
             Self::Console => false,
@@ -241,6 +243,15 @@ impl CollectionRunner {
 
     fn set_filter(&mut self, filter: ResultFilter, cx: &mut Context<Self>) {
         if self.results.filter != filter {
+            if let Some(index) = self.results.selected
+                && !self
+                    .run
+                    .as_ref()
+                    .and_then(|run| run.results.get(index))
+                    .is_some_and(|result| filter.shows(result))
+            {
+                self.results.clear_detail();
+            }
             self.results.filter = filter;
             self.reset_results(cx);
         }
@@ -285,7 +296,7 @@ impl CollectionRunner {
             RunStatus::Running => Some((Tag::info(), "Running")),
             RunStatus::Paused => Some((Tag::warning(), "Paused")),
             RunStatus::Stopped => Some((Tag::secondary(), "Stopped")),
-            RunStatus::Complete if run.totals.errors > 0 => Some((Tag::danger(), "Error")),
+            RunStatus::Complete if run.totals.errors > 0 => Some((Tag::danger(), "Run errors")),
             RunStatus::Complete => None,
         };
         let sending = run
@@ -477,6 +488,7 @@ impl CollectionRunner {
             (All, "All", run.results.len(), None),
             (Passed, "Passed", totals.passing_requests, success),
             (Failed, "Failed", totals.failing_requests, danger),
+            (Untested, "No tests", totals.untested_requests, None),
             (Skipped, "Skipped", totals.skipped, None),
             (Errors, "Errors", totals.errors, danger),
             (Console, "Console log", totals.logs + run.notes.len(), None),
@@ -638,9 +650,7 @@ impl CollectionRunner {
                 )
             });
         let lines = result_lines(result, filter, cx);
-        let no_tests = lines.is_empty()
-            && filter == ResultFilter::All
-            && matches!(result.outcome, Outcome::Response { .. });
+        let no_tests = result.untested();
 
         v_flex()
             .id(("run-result", index))
@@ -650,7 +660,7 @@ impl CollectionRunner {
             .py_2()
             .gap_1()
             .rounded(theme.radius_tokens().md)
-            .when(selected, |block| block.bg(theme.muted))
+            .when(selected, |block| block.bg(theme.primary.opacity(0.10)))
             .when(!selected, |block| {
                 block.hover(|block| block.bg(theme.muted.opacity(0.5)))
             })
@@ -729,6 +739,7 @@ fn empty_results(run: &Run, filter: ResultFilter, cx: &App) -> AnyElement {
             ResultFilter::All => (IconName::Inbox, "No results", None),
             ResultFilter::Passed => (IconName::Inbox, "No tests passed", None),
             ResultFilter::Failed => (IconName::CircleCheck, "No tests failed", None),
+            ResultFilter::Untested => (IconName::Inbox, "No requests without tests", None),
             ResultFilter::Skipped => (IconName::CircleCheck, "No requests were skipped", None),
             ResultFilter::Errors => (IconName::CircleCheck, "No errors", None),
             ResultFilter::Console => (
@@ -820,7 +831,7 @@ fn result_line(
             v_flex()
                 .flex_1()
                 .min_w_0()
-                .child(div().truncate().child(first_line(text)))
+                .child(div().whitespace_normal().child(first_line(text)))
                 .when_some(error, |test, error| {
                     let more = error.lines().count().saturating_sub(1);
 
@@ -830,7 +841,7 @@ fn result_line(
                             .gap_1()
                             .text_xs()
                             .text_color(cx.theme().muted_foreground)
-                            .child(div().min_w_0().truncate().child(first_line(error)))
+                            .child(div().min_w_0().whitespace_normal().child(first_line(error)))
                             .when(more > 0, |error| {
                                 error.child(div().flex_none().child(match more {
                                     1 => "+1 more line".to_owned(),
@@ -848,7 +859,7 @@ fn result_line(
 fn summary_band(run: &Run, cx: &App) -> impl IntoElement + use<> {
     fn cell(label: &'static str, min_width: f32, value: impl IntoElement, muted: Hsla) -> Div {
         v_flex()
-            .flex_none()
+            .flex_grow(1.)
             .min_w(rems(min_width))
             .gap_0p5()
             .child(div().text_xs().text_color(muted).child(label))
@@ -897,8 +908,13 @@ fn summary_band(run: &Run, cx: &App) -> impl IntoElement + use<> {
                     .child(format!("{} failed", count_label(totals.failed))),
             )
     };
-    let errors = div()
-        .when(totals.errors > 0, |errors| errors.text_color(theme.danger))
+    let errors = h_flex()
+        .gap_1()
+        .when(totals.errors > 0, |errors| {
+            errors
+                .text_color(theme.danger)
+                .child(Icon::default().path("icons/circle-alert.svg").size_4())
+        })
         .child(count_label(totals.errors));
     let average = totals
         .average()
@@ -915,7 +931,9 @@ fn summary_band(run: &Run, cx: &App) -> impl IntoElement + use<> {
         .py_2()
         .gap_2()
         .rounded(theme.radius_tokens().lg)
-        .bg(theme.secondary)
+        .bg(theme.table_head)
+        .border_1()
+        .border_color(theme.border)
         .child(
             h_flex()
                 .flex_wrap()
@@ -925,8 +943,8 @@ fn summary_band(run: &Run, cx: &App) -> impl IntoElement + use<> {
                 .child(cell("Environment", 5.5, environment, muted))
                 .child(cell("Iterations", 4., count_label(run.iterations), muted))
                 .child(cell("Duration", 4., duration_label(run.duration()), muted))
-                .child(cell("Tests", 8., tests, muted))
-                .child(cell("Errors", 3., errors, muted))
+                .child(cell("Test assertions", 8., tests, muted))
+                .child(cell("Run errors", 5., errors, muted))
                 .child(cell("Avg. response", 5., average, muted)),
         )
         .when_some(progress, |band, progress| {

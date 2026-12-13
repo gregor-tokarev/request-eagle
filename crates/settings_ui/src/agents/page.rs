@@ -12,8 +12,8 @@ use gpui_kit::{prelude::*, *};
 use preferences::{Preferences, ProviderPreferences};
 
 use crate::layout::{
-    self, KEYRING_NAME, bordered_block, error_text, page_header, page_shell, save_preferences,
-    section, stacked_field, switch_row,
+    KEYRING_NAME, bordered_block, error_text, page_header, page_shell, save_preferences, section,
+    stacked_field, switch_row,
 };
 
 /// How long typing in an environment variable waits before it is saved to
@@ -26,6 +26,7 @@ pub(crate) struct AgentSettings {
     pub(super) selected: &'static Agent,
     /// The focus of each agent's row, which selects it from the keyboard.
     rows: BTreeMap<&'static str, FocusHandle>,
+    detail_scroll: ScrollHandle,
     /// What the last check of each agent found, by its ID.
     checks: BTreeMap<&'static str, CheckState>,
     command: Entity<InputState>,
@@ -64,6 +65,13 @@ struct Variable {
 }
 
 impl AgentSettings {
+    /// Keep a single scrolling page when the window cannot fit the provider list.
+    pub(crate) fn pin_providers(window: &Window) -> bool {
+        let size = window.viewport_size();
+        size.width >= rems(64.).to_pixels(window.rem_size())
+            && size.height >= rems(40.).to_pixels(window.rem_size())
+    }
+
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let command = cx.new(|cx| InputState::new(window, cx));
         let config_directory = cx.new(|cx| InputState::new(window, cx));
@@ -81,6 +89,7 @@ impl AgentSettings {
         subscriptions.push(cx.observe_global::<Preferences>(|_, cx| cx.notify()));
 
         let mut settings = Self {
+            detail_scroll: ScrollHandle::new(),
             selected: &AGENTS[0],
             rows: AGENTS
                 .iter()
@@ -105,6 +114,7 @@ impl AgentSettings {
     /// When the page is first shown, select the agent the panel runs and
     /// check the agents that are on.
     pub(crate) fn shown(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.detail_scroll.set_offset(Point::default());
         if !self.checks.is_empty() {
             return;
         }
@@ -155,6 +165,7 @@ impl AgentSettings {
         }
 
         self.selected = agent;
+        self.detail_scroll.set_offset(Point::default());
         self.fill(window, cx);
         cx.notify();
     }
@@ -440,27 +451,22 @@ impl AgentSettings {
                 v_flex()
                     .flex_1()
                     .min_w_0()
-                    .gap_0p5()
+                    .gap_1()
                     .child(
-                        h_flex()
-                            .gap_2()
-                            .min_w_0()
-                            .child(
-                                div()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_ellipsis()
-                                    .child(agent.name),
-                            )
-                            .when_some(version, |this, version| {
-                                this.child(
-                                    div()
-                                        .text_xs()
-                                        .font_family(theme.mono_font_family.clone())
-                                        .text_color(theme.muted_foreground)
-                                        .child(version),
-                                )
-                            }),
+                        div()
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_ellipsis()
+                            .child(agent.name),
                     )
+                    .when_some(version, |this, version| {
+                        this.child(
+                            div()
+                                .text_xs()
+                                .font_family(theme.mono_font_family.clone())
+                                .text_color(theme.muted_foreground)
+                                .child(version),
+                        )
+                    })
                     .child(
                         div()
                             .text_xs()
@@ -481,8 +487,8 @@ impl AgentSettings {
                 .gap_3()
                 .border_b_1()
                 .border_color(theme.border)
-                .when(selected, |this| this.bg(theme.muted))
-                .hover(|this| this.bg(theme.muted.opacity(0.6)))
+                .when(selected, |this| this.bg(theme.primary.opacity(0.14)))
+                .when(!selected, |this| this.hover(|this| this.bg(theme.muted)))
                 .child(select)
                 .child(
                     div().flex_none().pt_3().pr_3().child(
@@ -736,14 +742,15 @@ impl AgentSettings {
 
 impl Render for AgentSettings {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let narrow = layout::is_narrow(window);
+        let narrow = window.viewport_size().width < rems(56.).to_pixels(window.rem_size());
+        let pinned = Self::pin_providers(window);
         let checking = self.checking();
 
         let detail = v_flex()
-            .flex_1()
+            .w_full()
             .min_w_0()
             .p_5()
-            .gap_6()
+            .gap_4()
             .child(self.header(cx))
             .child(self.permissions(cx))
             .child(self.runtime(cx))
@@ -769,6 +776,7 @@ impl Render for AgentSettings {
 
         page_shell()
             .debug_selector(|| "agent-settings".into())
+            .when(pinned, |page| page.h_full())
             .child(page_header(
                 "Agents",
                 Some(
@@ -782,6 +790,7 @@ impl Render for AgentSettings {
                 div()
                     .w_full()
                     .flex()
+                    .when(pinned, |card| card.flex_1().min_h_0())
                     .when(narrow, |this| this.flex_col())
                     .rounded(radius)
                     .border_1()
@@ -795,10 +804,35 @@ impl Render for AgentSettings {
                                     .flex_none()
                                     .border_r_1()
                                     .border_color(border)
+                                    .bg(cx.theme().sidebar)
                             })
                             .child(list),
                     )
-                    .child(detail),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .when(narrow, |pane| pane.flex_none().w_full())
+                            .map(|pane| {
+                                if pinned {
+                                    pane.relative()
+                                        .child(
+                                            div()
+                                                .id("agent-settings-detail")
+                                                .size_full()
+                                                .overflow_y_scroll()
+                                                .track_scroll(&self.detail_scroll)
+                                                .child(detail),
+                                        )
+                                        .child(
+                                            scroll::Scrollbar::vertical(&self.detail_scroll)
+                                                .mode(scroll::ScrollbarMode::Always),
+                                        )
+                                } else {
+                                    pane.child(detail)
+                                }
+                            }),
+                    ),
             )
             .children(error_text(self.error.as_deref(), cx))
     }
