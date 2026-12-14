@@ -55,11 +55,10 @@ Prices checked in October 2026. The [comparison pages](https://requesteagle.toka
 ## Install
 
 Get the macOS disk image, the Windows installer or a Linux package from the
-[downloads page](https://requesteagle.tokarev.work/downloads/). Linux has an
-AppImage for any distribution, a Debian package, an RPM package, and
-`request-eagle-bin` in the AUR for Arch Linux. Every build checks for new
-versions, and the macOS app installs them in place; the AUR package is
-updated through pacman.
+[downloads page](https://requesteagle.tokarev.work/downloads/). On Arch Linux
+and other distributions, make the AppImage executable and run it. Debian and
+RPM packages are also available. The app checks for updates on all three
+platforms. On macOS, it installs them in place.
 
 ## Build from source
 
