@@ -7901,7 +7901,7 @@ dependencies = [
 
 [[package]]
 name = "request-eagle"
-version = "0.1.56"
+version = "0.1.57"
 dependencies = [
  "analytics",
  "chrono",
