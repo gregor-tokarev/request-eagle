@@ -33,9 +33,12 @@ DMG_SOURCE="$(mktemp -d)"
 trap 'rm -rf "$DMG_SOURCE" "$NOTARY_ZIP"' EXIT
 cp -R "$APP" "$DMG_SOURCE/Request Eagle.app"
 ln -s /Applications "$DMG_SOURCE/Applications"
+# macOS 15's APFS image auto-sizing can underestimate overhead for stapled apps.
+DMG_SIZE_MB=$(( $(du -sm "$DMG_SOURCE" | awk '{print $1}') + 64 ))
 hdiutil create \
   -volname "Request Eagle $VERSION" \
   -srcfolder "$DMG_SOURCE" \
+  -size "${DMG_SIZE_MB}m" \
   -ov \
   -format UDZO \
   "$DMG"
