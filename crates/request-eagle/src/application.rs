@@ -57,6 +57,7 @@ pub fn run() {
         }
 
         let preferences = preferences::load(&data_dir, cx);
+        analytics::init(&data_dir, env!("CARGO_PKG_VERSION"), cx);
 
         cx.spawn(async move |cx| {
             // The app opens with defaults, and Settings explains why changes
@@ -70,6 +71,8 @@ pub fn run() {
         })
         .detach();
     });
+
+    analytics::shutdown();
 }
 
 fn open_workspace(data_dir: &std::path::Path, session: workspace::Session, cx: &mut App) {
@@ -78,7 +81,6 @@ fn open_workspace(data_dir: &std::path::Path, session: workspace::Session, cx: &
     let updater = updater::init(env!("CARGO_PKG_VERSION"), cx);
     actions::init(updater.clone(), cx);
 
-    analytics::init(data_dir, env!("CARGO_PKG_VERSION"), cx);
     analytics::capture(
         analytics::Event::AppOpened {
             update_track: cx.global::<preferences::Preferences>().update_track,

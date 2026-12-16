@@ -36,6 +36,7 @@ license = "MIT OR Apache-2.0"
 inherits = "release"
 lto = "fat"
 codegen-units = 1
+debug = "line-tables-only"
 
 # Dev and test builds keep full debug info for our own crates only. Dependencies
 # get line tables, so backtraces still show file and line. Full dependency debug

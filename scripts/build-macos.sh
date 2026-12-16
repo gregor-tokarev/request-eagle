@@ -14,7 +14,8 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 rustup target add "$TARGET"
-cargo build --locked --profile dist -p request-eagle --target "$TARGET"
+CARGO_PROFILE_DIST_SPLIT_DEBUGINFO=packed \
+  cargo build --locked --profile dist -p request-eagle --target "$TARGET"
 cp "$ROOT/target/$TARGET/dist/request-eagle" "$APP/Contents/MacOS/request-eagle"
 
 chmod 755 "$APP/Contents/MacOS/request-eagle"
