@@ -129,6 +129,9 @@ jobs:
     needs: prepare
     if: ${{ !(inputs.dry_run && inputs.skip_macos) }}
     runs-on: macos-15
+    permissions:
+      contents: read
+      id-token: write
     env:
       CARGO_TERM_COLOR: always
       APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -193,6 +196,18 @@ jobs:
         env:
           BUILD_VERSION: ${{ github.run_number }}
         run: ./scripts/build-macos.sh
+
+      - uses: PostHog/setup-hog@v1
+        if: ${{ !inputs.dry_run }}
+
+      - name: Upload macOS debug symbols to PostHog
+        if: ${{ !inputs.dry_run }}
+        run: |
+          hog --no-fail error-tracking upload "target/aarch64-apple-darwin/dist/request-eagle.dSYM" \
+            --release-name request-eagle \
+            --release-version "$VERSION" \
+            --include-source \
+            --source-root crates
 
       - name: Build, sign, and notarize separate macOS CLI
         env:
@@ -278,6 +293,9 @@ jobs:
     # The oldest supported release, so the packages also run on newer ones.
     container: debian:bookworm
     timeout-minutes: 120
+    permissions:
+      contents: read
+      id-token: write
     defaults:
       run:
         shell: bash
@@ -324,6 +342,20 @@ jobs:
           ./scripts/write-update-manifest.sh "dist/RequestEagle-$VERSION-x86_64.AppImage" dist/request-eagle-update-appimage.json
           ./scripts/write-update-manifest.sh "dist/request-eagle_${VERSION}_amd64.deb" dist/request-eagle-update-debian.json
           ./scripts/write-update-manifest.sh "dist/request-eagle-$VERSION-1.x86_64.rpm" dist/request-eagle-update-rpm.json
+
+      - uses: PostHog/setup-hog@v1
+        if: ${{ !inputs.dry_run }}
+        with:
+          cache: false
+
+      - name: Upload Linux debug symbols to PostHog
+        if: ${{ !inputs.dry_run }}
+        run: |
+          hog --no-fail error-tracking upload "target/dist/request-eagle" \
+            --release-name request-eagle \
+            --release-version "$VERSION" \
+            --include-source \
+            --source-root crates
 
       - uses: actions/upload-artifact@v4
         with:

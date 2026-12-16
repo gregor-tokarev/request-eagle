@@ -460,7 +460,7 @@ impl Render for GeneralSettings {
                     .child(switch_row(
                         "share-usage-data",
                         "Share usage data",
-                        "Send anonymous statistics about which features you use, to help improve Request Eagle. Your requests, responses and collections are never sent.",
+                        "Send anonymous usage statistics and crash reports to help improve Request Eagle. Your requests, responses and collections are never sent.",
                         prefs.share_usage_data,
                         cx.listener(|this, checked, _, cx| {
                             this.usage_data_error = save_preferences(

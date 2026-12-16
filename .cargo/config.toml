@@ -2,3 +2,8 @@
 # the Visual C++ Redistributable.
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]
+
+# Emit a GNU build ID on Linux so PostHog can match crash frames to uploaded
+# debug symbols.
+[target.'cfg(target_os = "linux")']
+rustflags = ["-C", "link-arg=-Wl,--build-id=sha1"]
