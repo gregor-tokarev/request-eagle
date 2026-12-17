@@ -22,6 +22,7 @@ actions!(
         GitSync,
         NewFlow,
         SaveRequest,
+        SendActiveRequest,
         FocusUrl,
         // Keep the existing action name so saved keyboard shortcuts continue
         // to work. gRPC requests are copied as grpcurl.

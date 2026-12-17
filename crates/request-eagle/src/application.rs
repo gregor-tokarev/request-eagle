@@ -80,6 +80,7 @@ fn open_workspace(data_dir: &std::path::Path, session: workspace::Session, cx: &
 
     let updater = updater::init(env!("CARGO_PKG_VERSION"), cx);
     actions::init(updater.clone(), cx);
+    menu::init(cx);
 
     analytics::capture(
         analytics::Event::AppOpened {
@@ -160,8 +161,6 @@ fn open_workspace(data_dir: &std::path::Path, session: workspace::Session, cx: &
     cx.background_executor()
         .spawn(async { updater::confirm_startup() })
         .detach();
-
-    menu::init(cx);
 }
 
 struct ApplicationView {
@@ -170,7 +169,13 @@ struct ApplicationView {
 
 impl Render for ApplicationView {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        let view = div().relative().size_full().child(self.workspace.clone());
+        let view = div()
+            .relative()
+            .size_full()
+            .on_action(|_: &actions::Minimize, window, _| window.minimize_window())
+            .on_action(|_: &actions::Zoom, window, _| window.zoom_window())
+            .on_action(|_: &actions::ToggleFullScreen, window, _| window.toggle_fullscreen())
+            .child(self.workspace.clone());
 
         #[cfg(feature = "dev-profiler")]
         let view = view.child(gpui_fps::fps_monitor(_window, _cx));

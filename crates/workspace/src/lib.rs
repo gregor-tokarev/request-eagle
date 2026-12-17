@@ -1,6 +1,6 @@
 #![recursion_limit = "256"]
 
-mod actions;
+pub mod actions;
 mod bottom_panel;
 mod command_palette;
 mod environment_panel;
@@ -25,5 +25,6 @@ mod history_panel_tests;
 mod session_tests;
 
 pub use actions::{OpenGeneralSettings, OpenSettings};
+pub use agent_panel::ToggleAgentPanel;
 pub use session::{Session, maximized};
 pub use workspace::init;
