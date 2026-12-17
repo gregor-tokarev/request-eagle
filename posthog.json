@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/PostHog/posthog/master/hog/posthog.schema.json",
   "host": "https://eu.posthog.com",
-  "projectId": 123906,
+  "projectId": 404171,
   "errorTracking": {
     "release": {
       "name": "request-eagle"
