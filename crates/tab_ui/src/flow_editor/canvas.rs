@@ -4,7 +4,7 @@ use flow::BlockKind;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, IconName, Selectable as _, Sizable as _,
     button::{Button, ButtonVariants as _},
-    h_flex, v_flex,
+    h_flex, input, v_flex,
 };
 use gpui_kit::{prelude::FluentBuilder as _, *};
 
@@ -615,6 +615,23 @@ impl FlowEditor {
             .bg(theme.muted.opacity(0.35))
             .track_focus(&self.focus)
             .key_context("FlowCanvas")
+            // The Edit menu uses standard actions. Keep the canvas-specific
+            // actions below for customizable keyboard shortcuts.
+            .on_action(
+                cx.listener(|this, _: &input::SelectAll, window, cx| this.select_all(window, cx)),
+            )
+            .on_action(cx.listener(|this, _: &input::Copy, _, cx| this.copy_selection(cx)))
+            .on_action(cx.listener(|this, _: &input::Paste, window, cx| this.paste(window, cx)))
+            .on_action(
+                cx.listener(|this, _: &input::Undo, window, cx| {
+                    this.step_history(true, window, cx)
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &input::Redo, window, cx| {
+                    this.step_history(false, window, cx)
+                }),
+            )
             .on_action(cx.listener(|this, _: &DeleteSelection, window, cx| {
                 this.delete_selection(window, cx)
             }))

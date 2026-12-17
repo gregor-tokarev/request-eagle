@@ -370,7 +370,7 @@ impl Workspace {
         });
 
         let mut workspace = Self {
-            top_panel: cx.new(|_| TopPanel),
+            top_panel: cx.new(|cx| TopPanel::new(cx)),
             sidebar,
             environment_panel,
             flow_panel,
@@ -1304,7 +1304,13 @@ impl Render for Workspace {
             tab SelectLastTab => MainView::select_last_tab,
         )
         .when(has_url, |this| {
-            this.on_action(cx.listener(|this, _: &FocusUrl, window, cx| {
+            // The keyboard's SendRequest also sends agent messages and runs
+            // flows. The Request menu always targets the active request.
+            this.on_action(cx.listener(|this, _: &SendActiveRequest, window, cx| {
+                this.main_view
+                    .update(cx, |view, cx| view.send_request(window, cx));
+            }))
+            .on_action(cx.listener(|this, _: &FocusUrl, window, cx| {
                 this.main_view
                     .update(cx, |view, cx| view.focus_url(window, cx));
             }))
