@@ -252,6 +252,7 @@ impl ImportDialog {
             let _ = this.update_in(cx, |this, window, cx| match result {
                 Ok(Ok(Some(paths))) => this.import(Source::Paths(paths), window, cx),
                 Ok(Err(error)) => {
+                    analytics::capture_error("file_picker_failed", &[], cx);
                     this.error = Some(format!("Could not open the file picker: {error}"));
                     cx.notify();
                 }
@@ -351,6 +352,13 @@ impl ImportDialog {
             },
             cx,
         );
+        if !failed.is_empty() {
+            analytics::capture_error(
+                "import_failed",
+                &[("failed", serde_json::json!(failed.len()))],
+                cx,
+            );
+        }
 
         // A single failure stays in the dialog, so it can be tried again.
         if collections.is_empty() && environments.is_empty() && failed.len() <= 1 {

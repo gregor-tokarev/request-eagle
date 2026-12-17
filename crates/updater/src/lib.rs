@@ -5,6 +5,8 @@ mod install_tests;
 mod package;
 mod release_notes;
 mod service;
+#[cfg(test)]
+mod service_tests;
 
 #[cfg(target_os = "macos")]
 pub use install::confirm_startup;

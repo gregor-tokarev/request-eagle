@@ -23,6 +23,7 @@ impl CollectionPanel {
                 Ok(Ok(Some(paths))) => paths,
                 Ok(Err(error)) => {
                     let _ = this.update_in(cx, |_, window, cx| {
+                        analytics::capture_error("folder_picker_failed", &[], cx);
                         window.push_notification(
                             Notification::error(error.to_string())
                                 .title("Couldn't open the folder picker"),
@@ -71,11 +72,14 @@ impl CollectionPanel {
 
             match result {
                 Ok(path) => linked = Some(path),
-                Err(error) => window.push_notification(
-                    Notification::error(error.to_string())
-                        .title(format!("Couldn't open {}", directory_name(&path))),
-                    cx,
-                ),
+                Err(error) => {
+                    analytics::capture_error("collection_link_failed", &[], cx);
+                    window.push_notification(
+                        Notification::error(error.to_string())
+                            .title(format!("Couldn't open {}", directory_name(&path))),
+                        cx,
+                    );
+                }
             }
         }
 

@@ -5,6 +5,7 @@ edition = "2024"
 license.workspace = true
 
 [dependencies]
+analytics = { path = "../analytics" }
 gpui-kit.workspace = true
 preferences = { path = "../preferences" }
 semver = "1"

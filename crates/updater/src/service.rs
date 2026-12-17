@@ -13,7 +13,7 @@ use semver::Version;
 use serde::{Deserialize, de::DeserializeOwned};
 use smol::io::AsyncReadExt;
 
-const REPOSITORY: &str = "gregor-tokarev/request-eagle";
+pub(super) const REPOSITORY: &str = "gregor-tokarev/request-eagle";
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct UpdateManifest {
@@ -101,6 +101,19 @@ impl Updater {
 
             let _ = this.update(cx, |this, cx| {
                 if this.checks == check {
+                    if let UpdateStatus::Error(ref message) = status
+                        && !message.starts_with("GitHub is limiting")
+                    {
+                        let track_name = match track {
+                            UpdateTrack::Stable => "stable",
+                            UpdateTrack::Nightly => "nightly",
+                        };
+                        analytics::capture_error(
+                            "update_check_failed",
+                            &[("track", serde_json::json!(track_name))],
+                            cx,
+                        );
+                    }
                     this.set_status(status, cx);
                 }
             });
@@ -183,7 +196,10 @@ impl Updater {
                     this.prepared_update = Some(update);
                     this.set_status(UpdateStatus::Ready(version), cx);
                 }
-                Err(error) => this.set_status(UpdateStatus::Error(error), cx),
+                Err(error) => {
+                    analytics::capture_error("update_download_failed", &[], cx);
+                    this.set_status(UpdateStatus::Error(error), cx);
+                }
             });
         })
         .detach();
@@ -197,7 +213,10 @@ impl Updater {
         if let Some(update) = self.prepared_update.take() {
             match update.launch_installer() {
                 Ok(()) => cx.quit(),
-                Err(error) => self.set_status(UpdateStatus::Error(error), cx),
+                Err(error) => {
+                    analytics::capture_error("update_install_failed", &[], cx);
+                    self.set_status(UpdateStatus::Error(error), cx);
+                }
             }
         }
     }
@@ -229,7 +248,7 @@ pub fn init(current_version: &'static str, cx: &mut App) -> Entity<Updater> {
 
 /// A release as the GitHub API lists it.
 #[derive(Deserialize)]
-struct Release {
+pub(super) struct Release {
     tag_name: String,
     assets: Vec<Asset>,
 }
@@ -242,7 +261,7 @@ struct Asset {
 
 /// Find this package's manifest in the newest release. Nightly builds and
 /// the stable releases promoted from them share one version sequence.
-fn newest_manifest_url<'a>(releases: &'a [Release], manifest: &str) -> Option<&'a str> {
+pub(super) fn newest_manifest_url<'a>(releases: &'a [Release], manifest: &str) -> Option<&'a str> {
     releases
         .iter()
         .filter_map(|release| {
@@ -255,7 +274,7 @@ fn newest_manifest_url<'a>(releases: &'a [Release], manifest: &str) -> Option<&'
         .map(|(_, url)| url)
 }
 
-async fn check_for_update(
+pub(super) async fn check_for_update(
     http_client: Arc<dyn HttpClient>,
     current_version: &str,
     track: UpdateTrack,
@@ -352,147 +371,5 @@ pub(super) async fn github_error(response: &mut Response<AsyncBody>, name: &str)
         format!("GitHub returned {status} for the {name}.")
     } else {
         detail
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use gpui_kit::http_client::{FakeHttpClient, Response};
-    use preferences::UpdateTrack;
-    use serde_json::{Value, json};
-
-    use super::{REPOSITORY, Release, check_for_update, newest_manifest_url};
-
-    const MANIFEST: &str = "request-eagle-update-test.json";
-
-    fn release(tag: &str, assets: &[&str]) -> Value {
-        let assets: Vec<Value> = assets
-            .iter()
-            .map(|name| {
-                json!({
-                    "name": name,
-                    "browser_download_url": format!("https://example.test/{tag}/{name}"),
-                })
-            })
-            .collect();
-
-        json!({ "tag_name": tag, "prerelease": true, "assets": assets })
-    }
-
-    fn manifest(version: &str) -> String {
-        json!({ "version": version, "url": format!("https://example.test/{version}"), "sha256": "" })
-            .to_string()
-    }
-
-    #[test]
-    fn nightly_takes_the_newest_release_with_this_platforms_manifest() {
-        let releases: Vec<Release> = serde_json::from_value(json!([
-            release("v0.1.9", &[MANIFEST]),
-            release("v0.1.11", &["request-eagle-update-other.json"]),
-            release("v0.1.10", &["SHA256SUMS", MANIFEST]),
-            release("nightly", &[MANIFEST]),
-        ]))
-        .unwrap();
-
-        assert_eq!(
-            newest_manifest_url(&releases, MANIFEST),
-            Some(format!("https://example.test/v0.1.10/{MANIFEST}").as_str())
-        );
-    }
-
-    #[test]
-    fn each_track_offers_its_newest_release() {
-        smol::block_on(async {
-            let http = FakeHttpClient::create(|request| {
-                let url = request.uri().to_string();
-
-                async move {
-                    let body = if url
-                        == format!(
-                            "https://github.com/{REPOSITORY}/releases/latest/download/{MANIFEST}"
-                        ) {
-                        manifest("0.1.20")
-                    } else if url.starts_with(&format!(
-                        "https://api.github.com/repos/{REPOSITORY}/releases"
-                    )) {
-                        json!([
-                            release("v0.1.20", &[MANIFEST]),
-                            release("v0.1.22", &[MANIFEST])
-                        ])
-                        .to_string()
-                    } else if url == format!("https://example.test/v0.1.22/{MANIFEST}") {
-                        manifest("0.1.22")
-                    } else {
-                        panic!("Unexpected request to {url}");
-                    };
-
-                    Ok(Response::builder().status(200).body(body.into()).unwrap())
-                }
-            });
-
-            let stable =
-                check_for_update(http.clone(), "0.1.19", UpdateTrack::Stable, MANIFEST).await;
-            let nightly =
-                check_for_update(http.clone(), "0.1.19", UpdateTrack::Nightly, MANIFEST).await;
-
-            assert_eq!(stable.unwrap().unwrap().version, "0.1.20");
-            assert_eq!(nightly.unwrap().unwrap().version, "0.1.22");
-
-            // A nightly build stays ahead of stable until a newer one is promoted.
-            let back_on_stable =
-                check_for_update(http, "0.1.22", UpdateTrack::Stable, MANIFEST).await;
-
-            assert!(back_on_stable.unwrap().is_none());
-        });
-    }
-
-    #[test]
-    fn a_track_without_a_release_for_this_platform_has_no_update() {
-        smol::block_on(async {
-            let http = FakeHttpClient::create(|request| {
-                let listing = request.uri().host() == Some("api.github.com");
-
-                async move {
-                    Ok(if listing {
-                        let body =
-                            json!([release("v0.1.30", &["request-eagle-update-other.json"])]);
-
-                        Response::builder()
-                            .status(200)
-                            .body(body.to_string().into())
-                            .unwrap()
-                    } else {
-                        Response::builder()
-                            .status(404)
-                            .body("Not Found".into())
-                            .unwrap()
-                    })
-                }
-            });
-
-            for track in [UpdateTrack::Stable, UpdateTrack::Nightly] {
-                let update = check_for_update(http.clone(), "0.1.19", track, MANIFEST).await;
-
-                assert!(update.unwrap().is_none());
-            }
-        });
-    }
-
-    #[test]
-    fn rate_limits_explain_themselves() {
-        smol::block_on(async {
-            let http = FakeHttpClient::create(|_| async {
-                Ok(Response::builder()
-                    .status(403)
-                    .body(r#"{"message":"API rate limit exceeded"}"#.into())
-                    .unwrap())
-            });
-
-            let error = check_for_update(http, "0.1.19", UpdateTrack::Nightly, MANIFEST)
-                .await
-                .unwrap_err();
-
-            assert!(error.contains("Try again later"));
-        });
     }
 }

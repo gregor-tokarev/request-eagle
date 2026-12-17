@@ -642,13 +642,29 @@ impl GitState {
     }
 
     fn finish(&mut self, action: GitAction, errors: Vec<String>, cx: &mut Context<Self>) {
+        let analytics_action = action.analytics_action();
         analytics::capture(
             analytics::Event::GitActionFinished {
-                action: action.analytics_action(),
+                action: analytics_action,
                 succeeded: errors.is_empty(),
             },
             cx,
         );
+        if !errors.is_empty() {
+            let action_name = match analytics_action {
+                analytics::GitAction::Init => "init",
+                analytics::GitAction::Commit => "commit",
+                analytics::GitAction::Pull => "pull",
+                analytics::GitAction::Push => "push",
+                analytics::GitAction::Sync => "sync",
+                analytics::GitAction::Publish => "publish",
+            };
+            analytics::capture_error(
+                "git_action_failed",
+                &[("action", serde_json::json!(action_name))],
+                cx,
+            );
+        }
 
         self.running = None;
         self.action = None;

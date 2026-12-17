@@ -50,14 +50,20 @@ pub fn run() {
             .background_executor()
             .spawn(async move { workspace::Session::load(session_path) });
 
-        if let Err(error) =
+        let keybindings_failed = if let Err(error) =
             keybindings_service::load_overrides(data_dir.join("keybindings.json"), cx)
         {
             eprintln!("Failed to load key bindings: {error}");
-        }
+            true
+        } else {
+            false
+        };
 
         let preferences = preferences::load(&data_dir, cx);
         analytics::init(&data_dir, env!("CARGO_PKG_VERSION"), cx);
+        if keybindings_failed {
+            analytics::capture_error("keybindings_load_failed", &[], cx);
+        }
 
         cx.spawn(async move |cx| {
             // The app opens with defaults, and Settings explains why changes
@@ -124,6 +130,7 @@ fn open_workspace(data_dir: &std::path::Path, session: workspace::Session, cx: &
 
     let cookies_path = data_dir.join("cookies.json");
     let cookies = request::CookieJar::open(&cookies_path).map_err(|error| {
+        analytics::capture_error("cookies_load_failed", &[], cx);
         // The unreadable file stays as it is.
         format!(
             "Saved cookies could not be read from {}: {error}. Cookies are kept until you \

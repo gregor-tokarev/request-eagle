@@ -7,5 +7,5 @@ mod event;
 #[cfg(test)]
 mod tests;
 
-pub use client::{capture, capture_exception, init, shutdown};
+pub use client::{capture, capture_error, capture_exception, init, shutdown};
 pub use event::{Event, GitAction, RequestProtocol};

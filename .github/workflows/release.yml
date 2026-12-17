@@ -33,6 +33,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write
 
 # Release builds send anonymous usage data to this PostHog project (see
 # crates/analytics/src/lib.rs). A project token only sends events, so it is public.
@@ -192,28 +193,89 @@ jobs:
           test -n "$identity"
           echo "SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
 
-      - name: Build signed Apple Silicon app
-        env:
-          BUILD_VERSION: ${{ github.run_number }}
-        run: ./scripts/build-macos.sh
-
-      - name: Upload macOS debug symbols to PostHog
+      - name: Setup PostHog CLI (hog)
         if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        uses: PostHog/setup-hog@v1
+
+      - name: Resolve PostHog release
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
         shell: bash
         env:
           HOG_NO_UPDATE_CHECK: "1"
+          POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
         run: |
-          hog_dir="$RUNNER_TEMP/hog"
-          if curl --proto '=https' --tlsv1.2 -fsSL https://releases.posthog.com/hog/install.sh |
-            sh -s -- --version 1.3.2 --dir "$hog_dir"; then
-            "$hog_dir/hog" --no-fail error-tracking upload "target/aarch64-apple-darwin/dist/request-eagle.dSYM" \
-              --release-name request-eagle \
-              --release-version "$VERSION" \
-              --include-source \
-              --source-root crates
-          else
-            echo "::warning::Skipping PostHog debug symbol upload because hog could not be installed."
+          if [ -n "$POSTHOG_PERSONAL_API_KEY" ]; then
+            export HOG_PERSONAL_API_KEY="$POSTHOG_PERSONAL_API_KEY"
           fi
+          RELEASE_ID=$(hog error-tracking release \
+            --release-name request-eagle \
+            --release-version "$VERSION" \
+            -o text)
+          if [ -n "$RELEASE_ID" ]; then
+            echo "POSTHOG_RELEASE_ID=$RELEASE_ID" >> "$GITHUB_ENV"
+            echo "Resolved PostHog release: $RELEASE_ID"
+          fi
+
+      - name: Build signed Apple Silicon app
+        env:
+          BUILD_VERSION: ${{ github.run_number }}
+          POSTHOG_RELEASE_ID: ${{ env.POSTHOG_RELEASE_ID }}
+        run: ./scripts/build-macos.sh
+
+      - name: Verify macOS debug symbols
+        shell: bash
+        run: |
+          app_bin="dist/Request Eagle.app/Contents/MacOS/request-eagle"
+          dsym="target/aarch64-apple-darwin/dist/request-eagle.dSYM"
+          if [ ! -d "$dsym" ]; then
+            echo "::error::Missing dSYM bundle at $dsym"
+            exit 1
+          fi
+          bin_uuid=$(dwarfdump --uuid "$app_bin" | awk 'NR==1 {print $2}')
+          dsym_uuid=$(dwarfdump --uuid "$dsym" | awk 'NR==1 {print $2}')
+          echo "macos arm64 binary UUID=$bin_uuid dSYM UUID=$dsym_uuid"
+          if [ -z "$bin_uuid" ] || [ "$bin_uuid" != "$dsym_uuid" ]; then
+            echo "::error::UUID mismatch: binary=$bin_uuid dSYM=$dsym_uuid"
+            exit 1
+          fi
+          dwarf_file=$(find "$dsym/Contents/Resources/DWARF" -type f | head -1)
+          if [ -z "$dwarf_file" ] || ! otool -l "$dwarf_file" | grep -q "__debug_line"; then
+            echo "::error::Missing __debug_line DWARF section in $dsym"
+            exit 1
+          fi
+
+      - name: Upload macOS debug symbols artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-symbols-macos
+          path: target/aarch64-apple-darwin/dist/request-eagle.dSYM
+          retention-days: 30
+
+      - name: Upload macOS debug symbols to PostHog
+        id: posthog_symbols
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        shell: bash
+        env:
+          HOG_NO_UPDATE_CHECK: "1"
+          POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
+        run: |
+          if [ -n "$POSTHOG_PERSONAL_API_KEY" ]; then
+            export HOG_PERSONAL_API_KEY="$POSTHOG_PERSONAL_API_KEY"
+          fi
+          hog error-tracking upload "target/aarch64-apple-darwin/dist/request-eagle.dSYM" \
+            --release-name request-eagle \
+            --release-version "$VERSION" \
+            --include-source \
+            --source-root crates
+
+      - name: Warn if PostHog macOS debug symbol upload failed
+        if: ${{ !inputs.dry_run && steps.posthog_symbols.outcome == 'failure' }}
+        shell: bash
+        run: |
+          echo "::warning::Uploading macOS debug symbols to PostHog failed. Symbols are archived in the release-symbols-macos artifact; approve PostHog OIDC ('hog ci setup --scope error_tracking:write' for project 404171) or set the POSTHOG_PERSONAL_API_KEY secret."
 
       - name: Build, sign, and notarize separate macOS CLI
         env:
@@ -251,6 +313,9 @@ jobs:
     needs: prepare
     runs-on: windows-2025
     timeout-minutes: 120
+    permissions:
+      contents: read
+      id-token: write
     env:
       CARGO_TERM_COLOR: always
       VERSION: ${{ needs.prepare.outputs.version }}
@@ -277,10 +342,69 @@ jobs:
           restore-keys: |
             windows-dist-
 
+      - name: Setup PostHog CLI (hog)
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        uses: PostHog/setup-hog@v1
+
+      - name: Resolve PostHog release
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        env:
+          HOG_NO_UPDATE_CHECK: "1"
+          POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
+        run: |
+          if ($env:POSTHOG_PERSONAL_API_KEY) {
+            $env:HOG_PERSONAL_API_KEY = $env:POSTHOG_PERSONAL_API_KEY
+          }
+          $raw = hog error-tracking release --release-name request-eagle --release-version $env:VERSION -o text
+          $releaseId = if ($raw) { ($raw | Out-String).Trim() } else { "" }
+          if ($LASTEXITCODE -eq 0 -and $releaseId) {
+            "POSTHOG_RELEASE_ID=$releaseId" | Out-File -FilePath $env:GITHUB_ENV -Append
+            Write-Host "Resolved PostHog release: $releaseId"
+          }
+
       - name: Build the installer
+        env:
+          POSTHOG_RELEASE_ID: ${{ env.POSTHOG_RELEASE_ID }}
         run: |
           choco install innosetup --no-progress -y
           ./scripts/package-windows.ps1
+
+      - name: Upload Windows debug symbols artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-symbols-windows
+          path: target/dist/request_eagle.pdb
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Upload Windows debug symbols to PostHog
+        id: posthog_symbols
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        env:
+          HOG_NO_UPDATE_CHECK: "1"
+          POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
+        run: |
+          $pdb = "target/dist/request_eagle.pdb"
+          if (-not (Test-Path $pdb)) {
+            Write-Host "::warning::No Windows PDB found at $pdb; skipping PostHog symbol upload."
+            exit 0
+          }
+          if ($env:POSTHOG_PERSONAL_API_KEY) {
+            $env:HOG_PERSONAL_API_KEY = $env:POSTHOG_PERSONAL_API_KEY
+          }
+          hog error-tracking upload $pdb `
+            --release-name request-eagle `
+            --release-version $env:VERSION `
+            --include-source `
+            --source-root crates
+
+      - name: Warn if PostHog Windows debug symbol upload failed
+        if: ${{ !inputs.dry_run && steps.posthog_symbols.outcome == 'failure' }}
+        run: |
+          Write-Host "::warning::Uploading Windows debug symbols to PostHog failed. Symbols are archived in the release-symbols-windows artifact; approve PostHog OIDC ('hog ci setup --scope error_tracking:write' for project 404171) or set the POSTHOG_PERSONAL_API_KEY secret."
 
       - name: Create update manifest
         shell: bash
@@ -341,7 +465,37 @@ jobs:
           restore-keys: |
             debian-dist-
 
+      - name: Setup PostHog CLI (hog)
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        run: |
+          hog_dir="$HOME/.local/bin"
+          curl --proto '=https' --tlsv1.2 -fsSL https://releases.posthog.com/hog/install.sh |
+            sh -s -- --version 1.3.2 --dir "$hog_dir"
+          echo "$hog_dir" >> "$GITHUB_PATH"
+
+      - name: Resolve PostHog release
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        env:
+          HOG_NO_UPDATE_CHECK: "1"
+          POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
+        run: |
+          if [ -n "$POSTHOG_PERSONAL_API_KEY" ]; then
+            export HOG_PERSONAL_API_KEY="$POSTHOG_PERSONAL_API_KEY"
+          fi
+          RELEASE_ID=$(hog error-tracking release \
+            --release-name request-eagle \
+            --release-version "$VERSION" \
+            -o text)
+          if [ -n "$RELEASE_ID" ]; then
+            echo "POSTHOG_RELEASE_ID=$RELEASE_ID" >> "$GITHUB_ENV"
+            echo "Resolved PostHog release: $RELEASE_ID"
+          fi
+
       - name: Build the Linux packages
+        env:
+          POSTHOG_RELEASE_ID: ${{ env.POSTHOG_RELEASE_ID }}
         run: |
           export REQUEST_EAGLE_RELEASE_NOTES="$PWD/notes/release-notes.json"
           ./scripts/package-linux.sh
@@ -349,22 +503,34 @@ jobs:
           ./scripts/write-update-manifest.sh "dist/request-eagle_${VERSION}_amd64.deb" dist/request-eagle-update-debian.json
           ./scripts/write-update-manifest.sh "dist/request-eagle-$VERSION-1.x86_64.rpm" dist/request-eagle-update-rpm.json
 
+      - name: Upload Linux debug symbols artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-symbols-linux
+          path: target/dist/request-eagle
+          retention-days: 30
+
       - name: Upload Linux debug symbols to PostHog
+        id: posthog_symbols
         if: ${{ !inputs.dry_run }}
+        continue-on-error: true
         env:
           HOG_NO_UPDATE_CHECK: "1"
+          POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
         run: |
-          hog_dir="$HOME/.local/bin"
-          if curl --proto '=https' --tlsv1.2 -fsSL https://releases.posthog.com/hog/install.sh |
-            sh -s -- --version 1.3.2 --dir "$hog_dir"; then
-            "$hog_dir/hog" --no-fail error-tracking upload "target/dist/request-eagle" \
-              --release-name request-eagle \
-              --release-version "$VERSION" \
-              --include-source \
-              --source-root crates
-          else
-            echo "::warning::Skipping PostHog debug symbol upload because hog could not be installed."
+          if [ -n "$POSTHOG_PERSONAL_API_KEY" ]; then
+            export HOG_PERSONAL_API_KEY="$POSTHOG_PERSONAL_API_KEY"
           fi
+          hog error-tracking upload "target/dist/request-eagle" \
+            --release-name request-eagle \
+            --release-version "$VERSION" \
+            --include-source \
+            --source-root crates
+
+      - name: Warn if PostHog Linux debug symbol upload failed
+        if: ${{ !inputs.dry_run && steps.posthog_symbols.outcome == 'failure' }}
+        run: |
+          echo "::warning::Uploading Linux debug symbols to PostHog failed. Symbols are archived in the release-symbols-linux artifact; approve PostHog OIDC ('hog ci setup --scope error_tracking:write' for project 404171) or set the POSTHOG_PERSONAL_API_KEY secret."
 
       - uses: actions/upload-artifact@v4
         with:

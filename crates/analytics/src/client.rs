@@ -1,5 +1,5 @@
 use std::{
-    fs, io,
+    fmt, fs, io,
     path::Path,
     sync::atomic::{AtomicBool, Ordering},
 };
@@ -20,6 +20,10 @@ use crate::event::Event;
 const TOKEN: Option<&str> = option_env!("REQUEST_EAGLE_POSTHOG_TOKEN");
 
 const HOST: &str = "https://eu.i.posthog.com";
+
+/// Optional PostHog release ID embedded at build time so exceptions link to
+/// their release even before symbol lookup runs.
+const RELEASE_ID: Option<&str> = option_env!("POSTHOG_RELEASE_ID");
 
 /// Shared between the UI thread and PostHog's background worker / panic hook so
 /// turning off "Share usage data" stops both usage events and crash reports.
@@ -117,6 +121,51 @@ where
     }
 }
 
+/// Capture a categorized handled failure without leaking raw user error text.
+/// `kind` should be a stable snake_case identifier (e.g. `update_check_failed`),
+/// and `properties` must contain only non-sensitive categorical metadata.
+pub fn capture_error(kind: &'static str, properties: &[(&str, Value)], cx: &App) {
+    let Some(analytics) = cx.try_global::<Analytics>() else {
+        return;
+    };
+
+    if !sharing_allowed(cx) {
+        return;
+    }
+
+    let mut options = CaptureExceptionOptions::new()
+        .distinct_id(analytics.distinct_id.clone())
+        .fingerprint(format!("request-eagle:{kind}"))
+        .option("process_person_profile", false)
+        .expect("bool serializes to JSON");
+    if let Ok(updated) = options.clone().property("$issue_name", kind) {
+        options = updated;
+    }
+    if let Ok(updated) = options.clone().property("error_kind", kind) {
+        options = updated;
+    }
+    for (key, value) in properties {
+        if let Ok(updated) = options.clone().property(*key, value) {
+            options = updated;
+        }
+    }
+
+    if let Err(error) = posthog::capture_exception_with(&TrackedError(kind), options) {
+        log::warn!("Could not capture error for PostHog: {error}");
+    }
+}
+
+#[derive(Debug)]
+struct TrackedError(&'static str);
+
+impl fmt::Display for TrackedError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
+impl std::error::Error for TrackedError {}
+
 fn sharing_allowed(cx: &App) -> bool {
     preferences::load_error(cx).is_none()
         && cx
@@ -144,6 +193,11 @@ fn client_options(
 ) -> ClientOptions {
     let error_tracking = ErrorTrackingOptionsBuilder::default()
         .capture_panics(capture_panics)
+        .in_app_exclude_paths(vec![
+            "analytics::client::capture_error".to_string(),
+            "analytics::client::capture_exception".to_string(),
+            "crates/analytics/src/client.rs".to_string(),
+        ])
         .build()
         .expect("default error tracking options are valid");
 
@@ -221,6 +275,9 @@ pub(crate) fn prepare_event(
     event.remove_prop("$lib_version__minor");
     event.remove_prop("$lib_version__patch");
     let _ = event.insert_prop("$app_version", app_version);
+    if let Some(release_id) = RELEASE_ID.map(str::trim).filter(|id| !id.is_empty()) {
+        let _ = event.insert_prop("$release_id", release_id);
+    }
     let _ = event.insert_prop("$os", os());
     let _ = event.insert_prop("arch", std::env::consts::ARCH);
     // Events stay anonymous, without a person profile.
@@ -257,6 +314,13 @@ fn sanitize_exception(event: &mut posthog::Event) {
         let _ = event.insert_prop("$debug_images", images);
     }
 
+    let error_kind = event
+        .properties()
+        .get("error_kind")
+        .and_then(Value::as_str)
+        .filter(|kind| !kind.is_empty())
+        .map(str::to_owned);
+
     if let Some(mut exceptions) = event.remove_prop("$exception_list") {
         if let Some(list) = exceptions.as_array_mut() {
             for item in list {
@@ -276,6 +340,9 @@ fn sanitize_exception(event: &mut posthog::Event) {
                         }
                         _ => "panic".into(),
                     }
+                } else if let Some(ref kind) = error_kind {
+                    obj.insert("type".into(), Value::String(kind.clone()));
+                    kind.clone()
                 } else {
                     obj.get("type")
                         .and_then(Value::as_str)

@@ -327,6 +327,11 @@ impl AgentPanel {
                 match environment {
                     Ok(environment) => this.connect(provider, environment, cx),
                     Err(error) => {
+                        analytics::capture_error(
+                            "agent_env_load_failed",
+                            &[("agent", serde_json::json!(this.agent.id))],
+                            cx,
+                        );
                         this.queued = None;
                         this.running = false;
                         this.failure = Some(Failure {
@@ -502,6 +507,13 @@ impl AgentPanel {
                 );
             }
             Event::Failed(failure) => {
+                if !failure.sign_in {
+                    analytics::capture_error(
+                        "agent_session_failed",
+                        &[("agent", serde_json::json!(self.agent.id))],
+                        cx,
+                    );
+                }
                 let answering = self.running;
                 self.session = None;
                 self.queued = None;
@@ -907,6 +919,11 @@ impl AgentPanel {
         if let Err(error) = preferences::update(cx, |preferences| {
             preferences.agents.selected = Some(agent.id.to_owned())
         }) {
+            analytics::capture_error(
+                "preferences_save_failed",
+                &[("setting", serde_json::json!("selected_agent"))],
+                cx,
+            );
             eprintln!("Failed to save the agent: {error:#}");
         }
         self.new_thread(window, cx);
