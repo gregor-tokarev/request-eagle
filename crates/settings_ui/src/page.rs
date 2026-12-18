@@ -129,11 +129,10 @@ impl Settings {
             .w_full()
             .h_full()
             .bg(cx.theme().sidebar)
-            .pt_6()
+            .pt_8()
             .px_3()
             .pb_3()
             .gap_1()
-            .child(div().px_2().pb_3().child("Settings"))
             .children(
                 self.page_buttons(cx)
                     .into_iter()
