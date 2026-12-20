@@ -8,7 +8,7 @@ Name:           request-eagle
 Version:        %{version}
 Release:        1
 Summary:        Fast, native API client
-License:        MIT OR Apache-2.0
+License:        LicenseRef-MITNC-1.0
 URL:            https://requesteagle.tokarev.work
 
 # Vulkan, the GPU drivers and the Wayland client library are loaded at run
@@ -30,5 +30,6 @@ cp -a %{staged_root}/. %{buildroot}/
 /usr/share/applications/%{app_id}.desktop
 /usr/share/icons/hicolor/512x512/apps/%{app_id}.png
 /usr/share/metainfo/%{app_id}.metainfo.xml
+%license /usr/share/licenses/request-eagle/LICENSE
 %dir /usr/share/request-eagle
 /usr/share/request-eagle/package

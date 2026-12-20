@@ -542,7 +542,7 @@ fn update_manifests_match_release_workflow() {
 #[test]
 fn product_tagline_and_theme_count_stay_in_sync() {
     let root = repo_root();
-    let needle = "native, open-source API client for macOS, Windows and Linux:";
+    let needle = "native, source-available API client for macOS, Windows and Linux:";
 
     let extract = |rel: &str| -> String {
         let content = fs::read_to_string(root.join(rel)).unwrap();

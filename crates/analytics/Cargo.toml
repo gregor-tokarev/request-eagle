@@ -2,7 +2,7 @@
 name = "analytics"
 version = "0.1.0"
 edition = "2024"
-license.workspace = true
+license-file.workspace = true
 
 [dependencies]
 gpui-kit.workspace = true

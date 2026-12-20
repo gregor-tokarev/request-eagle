@@ -4,7 +4,7 @@
 
 <h1 align="center">Request Eagle</h1>
 
-<p align="center">A native, open-source API client for macOS, Windows and Linux: a Postman alternative written in Rust that keeps requests as Git-friendly TOML files on your disk, with scripts, Vim mode, an agent panel for Claude Code, Codex or OpenCode, and a CLI for agents.</p>
+<p align="center">A native, source-available API client for macOS, Windows and Linux: a Postman alternative written in Rust that keeps requests as Git-friendly TOML files on your disk, with scripts, Vim mode, an agent panel for Claude Code, Codex or OpenCode, and a CLI for agents.</p>
 
 <p align="center">
   <a href="https://requesteagle.tokarev.work/downloads/">Download</a>
@@ -35,7 +35,7 @@
 | | Request Eagle | Postman | Bruno | Yaak |
 | --- | --- | --- | --- | --- |
 | Runs on | Native GPUI, no web view | Electron | Electron | Tauri web view |
-| Open source | MIT or Apache 2.0 | No | MIT | MIT |
+| License | [MITNC-1.0](LICENSE) | Proprietary | MIT | MIT |
 | Requests stored as | TOML files | Cloud workspace, or files since Postman 12 | `.bru` files | YAML files |
 | Account | None | Needed for most features | None | None |
 | Price | Free | Free for one user; teams from $19 per user per month | Free; Pro from $6 per user per month | Free for personal use; $79 per year for work |
@@ -75,4 +75,4 @@ make run
 
 ## License
 
-Request Eagle is available under the [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE) license, at your option.
+Request Eagle uses the [MIT + NO CLAUDE license (MITNC-1.0)](LICENSE). It grants MIT-style permissions to independent users and excludes Anthropic and its affiliates.

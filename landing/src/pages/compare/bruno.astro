@@ -13,9 +13,9 @@ const rows = [
     other: "Intel and Apple Silicon Macs, Windows and Linux, through Homebrew, winget, Snap, Flatpak and more.",
   },
   {
-    label: "Open source",
-    eagle: '<b class="yes">Yes</b>, MIT or Apache 2.0. One edition.',
-    other: "Yes, MIT, with paid Pro and Ultimate editions.",
+    label: "License",
+    eagle: 'MITNC-1.0. One edition.',
+    other: "MIT, with paid Pro and Ultimate editions.",
   },
   {
     label: "Price",
@@ -171,7 +171,7 @@ const faq = [
   {
     question: "How is Request Eagle different from Bruno?",
     answer:
-      "Both keep collections as plain files, work offline and are open source. Request Eagle is a native Rust app with no web view, stores requests as TOML, runs Postman's <code>pm</code> scripts, and has one free edition with Git, data-driven runs and flows. Bruno is an Electron app that stores YAML or <code>.bru</code> files, uses its own script API, and sells Pro and Ultimate editions.",
+      "Both keep collections as plain files and work offline. Request Eagle is a native Rust app with no web view, stores requests as TOML, runs Postman's <code>pm</code> scripts, and has one free edition with Git, data-driven runs and flows. Bruno is an Electron app that stores YAML or <code>.bru</code> files, uses its own script API, and sells Pro and Ultimate editions.",
   },
   {
     question: "Can I import Bruno collections into Request Eagle?",
@@ -201,7 +201,7 @@ const faq = [
   name="Bruno"
   version="4.3"
   pricing="https://www.usebruno.com/pricing"
-  title="Request Eagle vs Bruno: file-based, open-source API clients compared"
+  title="Request Eagle vs Bruno: file-based API clients compared"
   description="Both keep collections as files and work offline. Request Eagle is native Rust with free Git and Postman-compatible scripts; Bruno is Electron with paid editions."
   lede="Request Eagle and Bruno agree on the big idea: collections are files on your disk, there is no cloud and no account. They differ in what they are built from and what is free. Request Eagle is a native Rust app with one free edition. Bruno is an Electron app whose in-app Git commits, data-driven runs and private Git hosts need a paid plan. Here is how they compare."
   rows={rows}

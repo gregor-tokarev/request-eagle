@@ -2,7 +2,7 @@
 name = "agent"
 version = "0.1.0"
 edition = "2024"
-license.workspace = true
+license-file.workspace = true
 
 [dependencies]
 # Runs coding agents such as Claude Code, Codex, OpenCode and Antigravity, which speak it.

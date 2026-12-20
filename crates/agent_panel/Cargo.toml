@@ -2,7 +2,7 @@
 name = "agent_panel"
 version = "0.1.0"
 edition = "2024"
-license.workspace = true
+license-file.workspace = true
 
 [dependencies]
 agent = { path = "../agent" }

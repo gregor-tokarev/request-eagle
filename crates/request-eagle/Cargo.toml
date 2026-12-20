@@ -2,7 +2,7 @@
 name = "request-eagle"
 version = "0.1.63"
 edition = "2024"
-license.workspace = true
+license-file.workspace = true
 
 [features]
 dev-profiler = ["dep:gpui-fps"]

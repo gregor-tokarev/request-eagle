@@ -13,9 +13,9 @@ const rows = [
     other: "Any browser; desktop apps for macOS, Windows and Linux; a self-hosted edition in Docker.",
   },
   {
-    label: "Open source",
-    eagle: '<b class="yes">Yes</b>, MIT or Apache 2.0.',
-    other: "Yes, MIT, with an Enterprise edition.",
+    label: "License",
+    eagle: 'MITNC-1.0.',
+    other: "MIT, with an Enterprise edition.",
   },
   {
     label: "Price",
@@ -171,7 +171,7 @@ const faq = [
   {
     question: "Is Request Eagle a desktop alternative to Hoppscotch?",
     answer:
-      "Yes. Request Eagle is a native desktop app for Apple Silicon Macs, Windows and Linux, written in Rust. It is free and open source like Hoppscotch, but keeps collections as files on your disk instead of in the browser or a cloud, and it reaches localhost without an extension.",
+      "Yes. Request Eagle is a native desktop app for Apple Silicon Macs, Windows and Linux, written in Rust. It is free under MITNC-1.0, but keeps collections as files on your disk instead of in the browser or a cloud, and it reaches localhost without an extension.",
   },
   {
     question: "Can I import Hoppscotch collections into Request Eagle?",
@@ -189,9 +189,9 @@ const faq = [
       "No. As a desktop app it sends requests outside the browser, so CORS never applies, to localhost or anywhere else. Hoppscotch's browser app needs its extension, its Agent or a proxy whenever CORS blocks a request.",
   },
   {
-    question: "Are both open source?",
+    question: "What licenses do Request Eagle and Hoppscotch use?",
     answer:
-      "Yes. Request Eagle is MIT or Apache 2.0, with one edition. Hoppscotch's community edition is MIT, and its Business and Enterprise plans add cloud teams, documentation, mocks and single sign-on.",
+      "Request Eagle is source-available under MITNC-1.0, with one edition. Hoppscotch's community edition is MIT, and its Business and Enterprise plans add cloud teams, documentation, mocks and single sign-on.",
   },
 ];
 ---
@@ -203,7 +203,7 @@ const faq = [
   pricing="https://hoppscotch.com/pricing"
   title="Request Eagle vs Hoppscotch: a native desktop Hoppscotch alternative"
   description="A native Rust desktop client with requests as Git-friendly files, gRPC and no extension for localhost, compared with Hoppscotch's browser app and cloud."
-  lede="Request Eagle is a free, open-source desktop API client written in Rust. It keeps requests as files in your repository, reaches localhost directly and speaks gRPC. Hoppscotch is a free, open-source client that runs in the browser, with a cloud for teams, a desktop app in alpha and a self-hosted edition. Here is how they compare."
+  lede="Request Eagle is a free, source-available desktop API client written in Rust. It keeps requests as files in your repository, reaches localhost directly and speaks gRPC. Hoppscotch is a free, source-available client that runs in the browser, with a cloud for teams, a desktop app in alpha and a self-hosted edition. Here is how they compare."
   rows={rows}
   eagleWins={eagleWins}
   otherWins={otherWins}
